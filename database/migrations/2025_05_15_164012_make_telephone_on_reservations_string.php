@@ -14,6 +14,4 @@ return new class extends Migration
             $table->string('telephone', 40)->nullable()->change();
         });
     }
-
-    public function down(): void {}
 };
