@@ -63,7 +63,16 @@ class DiningSection extends Model
 
     public function getPriorityOptions()
     {
-        return collect(range(0, 9))->map(fn($priority): string => lang('igniter.reservation::default.dining_tables.text_priority_'.$priority))->all();
+        $options = collect(range(0, 9))->map(fn($priority): string => lang('igniter.reservation::default.dining_tables.text_priority_'.$priority))->all();
+
+        // Keep a priority set outside 0-9 (e.g. by imports or seeders), so saving the form doesn't reset it
+        $current = (int)$this->priority;
+        if (!array_key_exists($current, $options)) {
+            $options[$current] = (string)$current;
+            ksort($options);
+        }
+
+        return $options;
     }
 
     public function scopeWhereIsReservable($query)

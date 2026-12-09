@@ -20,6 +20,7 @@ class DiningTableRequest extends FormRequest
             'extra_capacity' => lang('igniter.reservation::default.tables.label_extra_capacity'),
             'priority' => lang('igniter.reservation::default.tables.label_priority'),
             'is_enabled' => lang('igniter::admin.label_status'),
+            'is_selectable' => lang('igniter.reservation::default.dining_tables.label_is_selectable'),
             'dining_area_id' => lang('igniter.reservation::default.dining_tables.label_dining_areas'),
             'dining_section_id' => lang('igniter.reservation::default.dining_tables.column_section'),
         ];
@@ -35,6 +36,9 @@ class DiningTableRequest extends FormRequest
             'extra_capacity' => ['sometimes', 'integer'],
             'priority' => ['sometimes', 'integer'],
             'is_enabled' => ['sometimes', 'boolean'],
+            'is_selectable' => ['sometimes', 'boolean'],
+            'table_attributes' => ['sometimes', 'array'],
+            'table_attributes.*' => ['integer'],
             'dining_area_id' => ['required', 'integer'],
             'dining_section_id' => ['nullable', 'integer'],
         ];

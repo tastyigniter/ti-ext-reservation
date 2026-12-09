@@ -44,6 +44,7 @@
         this.stage.add(this.layer)
 
         this.createTables()
+        this.createItems()
 
         this.stage.on('click', $.proxy(this.onClickStage, this))
             .on('mouseenter', function () {
@@ -62,7 +63,7 @@
     }
 
     FloorPlanner.prototype.saveState = function () {
-        var state = {stage: {}, groups: []}
+        var state = {stage: {}, groups: [], items: []}
 
         if (this.options.alias === undefined)
             return
@@ -75,6 +76,19 @@
         this.layer.getChildren(function (node) {
             return node.getClassName() === 'Group';
         }).forEach(function (group) {
+            if (group.getAttr('isItem')) {
+                var shape = group.findOne('.item-shape')
+                state.items.push({
+                    id: group.id(),
+                    x: group.x(),
+                    y: group.y(),
+                    rotation: group.rotation(),
+                    width: shape.getAttr('itemWidth'),
+                    height: shape.getAttr('itemHeight'),
+                })
+                return
+            }
+
             state.groups.push({
                 id: group.id(),
                 x: group.x(),
@@ -153,6 +167,85 @@
             this.layer.add(group)
             ++count
         }
+    }
+
+    FloorPlanner.prototype.createItems = function () {
+        var self = this,
+            items = this.options.diningItems || []
+
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i],
+                layout = item.layout || {},
+                group = new Konva.Group({
+                    id: 'item-' + item.id,
+                    x: layout.x !== undefined ? layout.x : this.options.seatWidth * (i + 1),
+                    y: layout.y !== undefined ? layout.y : this.options.canvasHeight - item.height - this.options.seatWidth,
+                    rotation: layout.rotation || 0,
+                    draggable: !this.options.previewMode,
+                    isItem: true,
+                })
+
+            group.add(this.createItemShape(item))
+            group.add(this.createItemLabel(item))
+
+            group.on('click', $.proxy(this.onClickShape, this))
+                .on('dblclick', $.proxy(this.onDoubleClickItem, this))
+                .on('mouseenter', function () {
+                    self.stage.container().style.cursor = 'pointer';
+                })
+                .on('mouseleave', function () {
+                    self.stage.container().style.cursor = 'grab';
+                })
+                .on('transformend', $.proxy(this.onItemTransformEnd, this))
+
+            this.layer.add(group)
+        }
+    }
+
+    FloorPlanner.prototype.createItemShape = function (item) {
+        var shape, options = {
+            name: 'item-shape',
+            id: 'item-shape-' + item.id,
+            itemId: item.id,
+            itemWidth: item.width,
+            itemHeight: item.height,
+            fill: this.options.itemColor,
+            stroke: this.options.itemStrokeColor,
+            strokeWidth: 1,
+            dash: [6, 4],
+        }
+
+        if (item.shape === 'round') {
+            shape = new Konva.Ellipse($.extend(options, {
+                x: item.width / 2,
+                y: item.height / 2,
+                radiusX: item.width / 2,
+                radiusY: item.height / 2,
+            }))
+        } else {
+            shape = new Konva.Rect($.extend(options, {
+                x: 0,
+                y: 0,
+                width: item.width,
+                height: item.height,
+                cornerRadius: 2,
+            }))
+        }
+
+        return shape
+    }
+
+    FloorPlanner.prototype.createItemLabel = function (item) {
+        return new Konva.Text($.extend({}, this.options.textOptions, {
+            name: 'item-label',
+            itemId: item.id,
+            x: 0,
+            y: (item.height / 2) - (this.options.textOptions.height / 2),
+            width: item.width,
+            padding: 0,
+            text: item.name,
+            fontStyle: 'italic',
+        }))
     }
 
     FloorPlanner.prototype.applyRectLayout = function (diningTable) {
@@ -382,7 +475,55 @@
             case 'zoom-reset':
                 this.zoomStage(event, 'reset')
                 break
+            case 'add-item':
+                this.openItemEditor()
+                break
         }
+    }
+
+    FloorPlanner.prototype.openItemEditor = function (recordId) {
+        if (!this.options.itemConnectorWidgetAlias)
+            return
+
+        new $.ti.recordEditor.modal({
+            alias: this.options.itemConnectorWidgetAlias,
+            recordId: recordId,
+            onSave: function () {
+                this.hide()
+                // Redraw the canvas with the new or updated item
+                window.location.reload()
+            }
+        })
+    }
+
+    FloorPlanner.prototype.onDoubleClickItem = function (event) {
+        var itemId = event.target.getAttr('itemId')
+        if (this.options.previewMode || !itemId)
+            return
+
+        this.openItemEditor(itemId)
+    }
+
+    FloorPlanner.prototype.onItemTransformEnd = function (event) {
+        var group = event.target,
+            shape = group.findOne('.item-shape'),
+            label = group.findOne('.item-label'),
+            width = Math.max(10, Math.round(shape.getAttr('itemWidth') * group.scaleX())),
+            height = Math.max(10, Math.round(shape.getAttr('itemHeight') * group.scaleY()))
+
+        // Bake the scale into the item size so stored width/height match what's drawn
+        group.scale({x: 1, y: 1})
+        shape.setAttrs({itemWidth: width, itemHeight: height})
+
+        if (shape.getClassName() === 'Ellipse') {
+            shape.setAttrs({x: width / 2, y: height / 2, radiusX: width / 2, radiusY: height / 2})
+        } else {
+            shape.setAttrs({width: width, height: height})
+        }
+
+        label.setAttrs({width: width, y: (height / 2) - (this.options.textOptions.height / 2)})
+
+        this.saveState()
     }
 
     FloorPlanner.prototype.onDoubleClickControl = function (event) {
@@ -413,8 +554,13 @@
 
             if (this.transformer) this.transformer.detach()
 
-            this.transformer = new Konva.Transformer(this.options.transformerOptions)
-            this.transformer.nodes([event.target.getParent()])
+            var node = event.target.getParent(),
+                transformerOptions = $.extend({}, this.options.transformerOptions, {
+                    resizeEnabled: !!node.getAttr('isItem'),
+                })
+
+            this.transformer = new Konva.Transformer(transformerOptions)
+            this.transformer.nodes([node])
             this.layer.add(this.transformer)
         }
     }
@@ -424,6 +570,8 @@
         canvasSelector: '[data-floor-planner-canvas]',
         dataInputSelector: '[data-floor-planner-input]',
         connectorWidgetAlias: undefined,
+        itemConnectorWidgetAlias: undefined,
+        diningItems: [],
         previewMode: false,
         diningTables: {},
         canvasWidth: 1200,
@@ -432,6 +580,8 @@
         seatSpacing: 20,
         tableColor: '#D2D4DF',
         seatColor: '#9194A6',
+        itemColor: '#F1F1F4',
+        itemStrokeColor: '#9194A6',
         tableHorizontalPadding: 30,
         tableVerticalPadding: 20,
         tableLayoutPadding: 10,

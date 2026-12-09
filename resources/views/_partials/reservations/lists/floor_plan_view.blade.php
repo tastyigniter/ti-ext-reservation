@@ -2,6 +2,7 @@
     <div
         data-control="floorplanner"
         data-dining-tables='@json($diningArea->getDiningTablesWithReservation($records))'
+        data-dining-items='@json($diningArea->getItemsForFloorPlan())'
         data-preview-mode="true"
     >
         <div class="floorplanner border-top border-bottom position-relative">

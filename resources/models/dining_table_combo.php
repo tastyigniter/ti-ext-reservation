@@ -41,6 +41,20 @@ return [
                 'type' => 'switch',
                 'default' => true,
             ],
+            'is_selectable' => [
+                'label' => 'lang:igniter.reservation::default.dining_tables.label_is_selectable',
+                'type' => 'switch',
+                'default' => false,
+                'span' => 'right',
+                'comment' => 'lang:igniter.reservation::default.dining_tables.help_is_selectable',
+            ],
+            'table_attributes' => [
+                'label' => 'lang:igniter.reservation::default.dining_tables.label_table_attributes',
+                'type' => 'checkboxlist',
+                'context' => 'edit',
+                'options' => 'getTableAttributesOptions',
+                'quickselect' => false,
+            ],
         ],
     ],
 ];

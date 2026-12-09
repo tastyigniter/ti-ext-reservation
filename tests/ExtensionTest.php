@@ -18,10 +18,13 @@ use Igniter\Reservation\FormWidgets\FloorPlanner;
 use Igniter\Reservation\Http\Requests\BookingSettingsRequest;
 use Igniter\Reservation\Models\DiningSection;
 use Igniter\Reservation\Models\Reservation;
+use Igniter\Reservation\Models\ReservationTableHold;
 use Igniter\System\Mail\AnonymousTemplateMailable;
 use Igniter\System\Models\Settings;
 use Igniter\User\Http\Controllers\Customers;
 use Igniter\User\Models\Customer;
+use Illuminate\Console\Scheduling\CallbackEvent;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -178,4 +181,20 @@ it('returns registered core settings', function(): void {
     $items = (new Settings)->listSettingItems();
 
     expect(collect($items['core'])->firstWhere('code', 'reservation'))->not->toBeNull();
+});
+
+it('registers schedule that prunes expired table holds', function(): void {
+    $expired = ReservationTableHold::factory()->create(['expires_at' => now()->subMinute()]);
+    $active = ReservationTableHold::factory()->create(['expires_at' => now()->addMinutes(5)]);
+
+    $schedule = new Schedule;
+    $this->extension->registerSchedule($schedule);
+
+    $event = collect($schedule->events())->first(fn($e): bool => $e instanceof CallbackEvent);
+    expect($event)->not->toBeNull();
+
+    $event->run(app());
+
+    expect(ReservationTableHold::query()->find($expired->getKey()))->toBeNull()
+        ->and(ReservationTableHold::query()->find($active->getKey()))->not->toBeNull();
 });

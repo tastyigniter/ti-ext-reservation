@@ -64,10 +64,9 @@ class ReservationStatusAttribute extends BaseModelAttributesCondition
     /**
      * Checks whether the condition is TRUE for specified parameters
      * @param array $params Specifies a list of parameters as an associative array.
-     * @return bool
      */
     #[Override]
-    public function isTrue(&$params)
+    public function isTrue(&$params): bool
     {
         $status = array_get($params, 'status');
         if (!$status instanceof Status) {

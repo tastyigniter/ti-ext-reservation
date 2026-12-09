@@ -7,17 +7,20 @@ namespace Igniter\Reservation\Classes;
 use Carbon\Carbon;
 use DateInterval;
 use DateTime;
+use DateTimeInterface;
 use Deprecated;
 use Exception;
 use Igniter\Admin\Models\Status;
 use Igniter\Local\Classes\WorkingSchedule;
 use Igniter\Local\Models\Location;
+use Igniter\Reservation\Exceptions\TableNotAvailableException;
 use Igniter\Reservation\Models\Concerns\LocationAction;
 use Igniter\Reservation\Models\Reservation;
 use Igniter\User\Facades\Auth;
 use Igniter\User\Models\Customer;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
 class BookingManager
@@ -81,7 +84,7 @@ class BookingManager
         $interval ??= $this->location->getReservationInterval();
 
         $lead ??= $this->location->getReservationLeadTime();
-        if ($this->location->getSettings('booking.include_start_time', 1)) {
+        if ($this->location->shouldIncludeReservationStartTime()) {
             $lead = 0;
         }
 
@@ -95,8 +98,19 @@ class BookingManager
                 ->gte(Carbon::now()->addMinutes($lead)));
     }
 
+    public function tableSelection(): TableSelection
+    {
+        return new TableSelection($this->location);
+    }
+
     /**
+     * Save a customer booking. Runs under a per-location lock and re-checks availability, so two
+     * bookings can't take the same table, and rejects the booking when no table can be given.
+     *
+     * Optional $data keys: 'dining_table_id' (customer-chosen table), 'table_hold_token' (the customer's hold).
+     *
      * @return Reservation
+     * @throws TableNotAvailableException
      */
     public function saveReservation($reservation, $data)
     {
@@ -115,14 +129,87 @@ class BookingManager
         $reservation->duration = $this->location->getReservationStayTime();
         $reservation->status = setting('default_reservation_status');
 
-        $reservation->save();
+        $tableId = array_get($data, 'dining_table_id') ? (int)array_get($data, 'dining_table_id') : null;
+        $holdToken = array_get($data, 'table_hold_token');
 
-        $status = Status::find(setting('default_reservation_status'));
-        $reservation->addStatusHistory($status, ['notify' => false]);
+        DB::transaction(function() use ($reservation, $dateTime, $tableId, $holdToken): void {
+            $tableSelection = $this->tableSelection();
+            $tableSelection->lockLocation();
+
+            $this->ensureGuestLimitNotReached($dateTime, $reservation->guest_num);
+
+            if (!is_null($tableIds = $this->resolveReservationTables($reservation, $tableId, $holdToken))) {
+                // Purgeable attribute: ReservationObserver syncs it and skips auto-assignment
+                $reservation->tables = $tableIds;
+            }
+
+            $reservation->save();
+
+            $status = Status::find(setting('default_reservation_status'));
+            $reservation->addStatusHistory($status, ['notify' => false]);
+
+            if ($holdToken) {
+                $tableSelection->release($holdToken);
+            }
+        });
 
         Event::dispatch('igniter.reservation.confirmed', [$reservation]);
 
         return $reservation;
+    }
+
+    /**
+     * Tables to give the reservation, or null to leave it unassigned for staff.
+     *
+     * @throws TableNotAvailableException
+     */
+    protected function resolveReservationTables(Reservation $reservation, ?int $tableId, ?string $holdToken): ?array
+    {
+        $dateTime = $reservation->reservation_datetime;
+
+        if ($tableId && $this->location->shouldAllowTableSelection()) {
+            if (!$this->tableSelection()->isTableAvailable($tableId, $dateTime, $reservation->guest_num, $holdToken)) {
+                throw new TableNotAvailableException(lang('igniter.reservation::default.alert_table_not_available'));
+            }
+
+            return [$tableId];
+        }
+
+        if (!$this->location->shouldAutoAllocateTable()) {
+            return null;
+        }
+
+        $diningTables = $reservation->getNextBookableTable();
+        if ($diningTables->isEmpty()) {
+            throw new TableNotAvailableException(lang('igniter.reservation::default.alert_no_table_available'));
+        }
+
+        return $diningTables->pluck('id')->all();
+    }
+
+    public function isGuestLimitReached(DateTimeInterface $dateTime, int $guestNum): bool
+    {
+        if (!$this->location->shouldLimitReservationGuests()) {
+            return false;
+        }
+
+        if (($limit = $this->location->getReservationGuestLimit()) <= 0) {
+            return false;
+        }
+
+        $booked = Reservation::sumGuestsAtTimeslot($this->location->getKey(), $dateTime);
+
+        return ($booked + $guestNum) > $limit;
+    }
+
+    /**
+     * @throws TableNotAvailableException
+     */
+    protected function ensureGuestLimitNotReached(DateTimeInterface $dateTime, int $guestNum): void
+    {
+        if ($this->isGuestLimitReached($dateTime, $guestNum)) {
+            throw new TableNotAvailableException(lang('igniter.reservation::default.alert_guest_limit_reached'));
+        }
     }
 
     //
@@ -142,14 +229,15 @@ class BookingManager
         return $this->location->newWorkingSchedule('opening', $days);
     }
 
-    public function isTimeslotsFullyBookedOn(Collection $timeslots, Carbon $date, ?int $noOfGuest = null): array
+    public function isTimeslotsFullyBookedOn(Collection $timeslots, Carbon $date, ?int $noOfGuest = null, ?string $holdToken = null): array
     {
         $dateTimesToCheck = $timeslots->map(fn($slot) => $date->copy()->setTimeFromTimeString($slot->format('H:i'))->toDateTimeString())->all();
 
         return Reservation::listFullyBookedTimeslots(
             $dateTimesToCheck,
             $this->location->location_id,
-            $noOfGuest
+            $noOfGuest,
+            $holdToken,
         );
     }
 

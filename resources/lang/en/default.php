@@ -92,6 +92,10 @@ return [
     'label_max_reservation_guest_num' => 'Max. Reservation Guest Size',
     'label_reservation_include_start_time' => 'Include Start Time in Reservation Timeslots',
     'label_auto_allocate_table' => 'Automatically Assign Tables To Reservations',
+    'label_allow_table_selection' => 'Let Customers Choose A Table',
+    'label_table_hold_minutes' => 'Table Hold Time (minutes)',
+    'help_allow_table_selection' => 'Show a floor plan on the booking form so customers can pick an available table. Only tables marked as customer-selectable are offered.',
+    'help_table_hold_minutes' => 'How long a chosen table is held for the customer while they complete their booking.',
     'label_reservation_cancellation_timeout' => 'Reservation Cancellation Timeout',
     'label_limit_guests' => 'Limit Reservation Guests Count',
     'label_limit_guests_count' => 'Maximum Guests Per Interval',
@@ -144,6 +148,9 @@ return [
     'alert_no_status_found' => 'No matching status found.',
     'alert_no_assignable_table' => 'No table available for the reservation.',
     'alert_no_selected_dining_area' => 'No dining area selected. Please select a dining area filter to view the tables.',
+    'alert_table_not_available' => 'Sorry, the selected table is no longer available. Please choose another table or time.',
+    'alert_no_table_available' => 'Sorry, there are no tables available for the selected time. Please choose another time.',
+    'alert_guest_limit_reached' => 'Sorry, we have reached the maximum number of guests for the selected time. Please choose another time.',
     'alert_table_assigned' => 'Table(s) has been assigned to the selected reservation(s).',
 
     'dining_areas' => [
@@ -165,7 +172,15 @@ return [
         'label_dining_table_combos' => 'Select table(s) to combine together',
         'label_is_enabled' => 'Reservable',
 
+        'label_table_attributes' => 'Table Attributes',
+        'label_dining_area_items' => 'Floor Plan Items',
+        'text_table_attribute' => 'Table Attribute',
+        'text_dining_area_item' => 'Floor Plan Item',
+        'button_add_item' => 'Add item',
+
         'help_dining_sections' => 'Select a section to group the selected tables under',
+        'help_table_attributes' => 'Manage attributes such as outdoor, quiet or step-free that customers can filter tables by',
+        'help_dining_area_items' => 'Items that cannot be booked, such as a stage or bar. Use Add item on the floor plan to create one, then drag it into place.',
         'help_section_priority' => 'Tables in a higher priority section will be reserved before those in a lower priority section. With 10 being the highest priority, 0 being the lowest priority.',
 
         'alert_tables_not_checked' => 'Please select at least two tables to combine.',
@@ -195,12 +210,31 @@ return [
         'label_priority' => 'Priority',
         'label_table_shape' => 'Table Shape',
         'label_is_enabled' => 'Reservable',
+        'label_is_selectable' => 'Customer Selectable',
+        'label_table_attributes' => 'Attributes',
 
+        'help_is_selectable' => 'Allow customers to choose this table on the booking form floor plan.',
         'help_extra_capacity' => 'Extra capacity is used internally by the staff to determine table convenience/inconvenience.',
         'help_table_priority' => 'High priority tables will be reserved before low priority tables. With 10 being the highest priority, 0 being the lowest priority.',
         'help_table_shape' => 'Select a shape to represent the table on the floor plan.',
 
         'error_cannot_delete_has_parent' => 'Cannot delete this table, it belongs to a combo',
+    ],
+
+    'dining_area_items' => [
+        'label_type' => 'Type',
+        'label_width' => 'Width',
+        'label_height' => 'Height',
+        'label_shape' => 'Shape',
+        'text_type_stage' => 'Stage',
+        'text_type_bar' => 'Bar',
+        'text_type_wall' => 'Wall',
+        'text_type_other' => 'Other',
+    ],
+
+    'table_attributes' => [
+        'label_icon' => 'Icon',
+        'help_icon' => 'Optional Font Awesome icon class, e.g. fa fa-tree',
     ],
 
     'settings' => [

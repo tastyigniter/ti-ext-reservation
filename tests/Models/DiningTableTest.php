@@ -12,6 +12,7 @@ use Igniter\Local\Models\Location;
 use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\DiningSection;
 use Igniter\Reservation\Models\DiningTable;
+use Igniter\Reservation\Models\DiningTableAttribute;
 use Igniter\Reservation\Models\Reservation;
 use Mockery;
 
@@ -39,6 +40,16 @@ it('returns priority options as an array of strings', function(): void {
     expect($options)->toBeArray()
         ->and($options)->toHaveCount(10)
         ->and($options[0])->toBeString();
+});
+
+it('keeps a priority outside the 0-9 range as an option', function(): void {
+    $model = new DiningTable;
+    $model->priority = 100;
+    $options = $model->getPriorityOptions();
+
+    expect($options)->toHaveCount(11)
+        ->and($options[100])->toBe('100')
+        ->and(array_key_last($options))->toBe(100);
 });
 
 it('returns correct section name attribute', function(): void {
@@ -77,6 +88,8 @@ it('returns correct floor plan array without reservation', function(): void {
         'tableColor' => null,
         'seatColor' => null,
         'customerName' => null,
+        'isSelectable' => false,
+        'attributes' => [],
     ];
 
     expect($diningTable->toFloorPlanArray())->toBe($expectedArray);
@@ -109,6 +122,8 @@ it('returns correct floor plan array with reservation', function(): void {
         'tableColor' => null,
         'seatColor' => 'red',
         'customerName' => 'John Doe',
+        'isSelectable' => false,
+        'attributes' => [],
     ];
 
     expect($diningTable->toFloorPlanArray($reservation))->toBe($expectedArray);
@@ -126,7 +141,7 @@ it('configures dining table model correctly', function(): void {
         ->and($diningTable->timestamps)->toBeTrue()
         ->and($diningTable->getMorphClass())->toBe('tables')
         ->and($diningTable->getCasts())->toHaveKeys([
-            'min_capacity', 'max_capacity', 'extra_capacity', 'priority', 'is_combo', 'is_enabled', 'seat_layout',
+            'min_capacity', 'max_capacity', 'extra_capacity', 'priority', 'is_combo', 'is_enabled', 'is_selectable', 'seat_layout',
         ])
         ->and($diningTable->relation)->toEqual([
             'belongsTo' => [
@@ -135,6 +150,12 @@ it('configures dining table model correctly', function(): void {
             ],
             'belongsToMany' => [
                 'reservations' => [Reservation::class, 'table' => 'reservation_tables', 'otherKey' => 'reservation_id'],
+                'table_attributes' => [
+                    DiningTableAttribute::class,
+                    'table' => 'dining_table_attribute_values',
+                    'foreignKey' => 'dining_table_id',
+                    'otherKey' => 'dining_table_attribute_id',
+                ],
             ],
             'hasOneThrough' => [
                 'location' => [

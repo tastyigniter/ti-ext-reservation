@@ -26,16 +26,20 @@ use Igniter\Reservation\Listeners\RegistersDashboardCards;
 use Igniter\Reservation\Listeners\SendReservationConfirmation;
 use Igniter\Reservation\Models\Concerns\LocationAction;
 use Igniter\Reservation\Models\DiningArea;
+use Igniter\Reservation\Models\DiningAreaItem;
 use Igniter\Reservation\Models\DiningSection;
 use Igniter\Reservation\Models\DiningTable;
+use Igniter\Reservation\Models\DiningTableAttribute;
 use Igniter\Reservation\Models\Observers\DiningTableObserver;
 use Igniter\Reservation\Models\Observers\ReservationObserver;
 use Igniter\Reservation\Models\Reservation;
+use Igniter\Reservation\Models\ReservationTableHold;
 use Igniter\Reservation\Models\Scopes\DiningTableScope;
 use Igniter\Reservation\Models\Scopes\ReservationScope;
 use Igniter\System\Classes\BaseExtension;
 use Igniter\System\Models\Settings;
 use Igniter\User\Http\Controllers\Customers;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
 use Override;
@@ -81,6 +85,8 @@ class Extension extends BaseExtension
             'tables' => DiningTable::class,
             'dining_areas' => DiningArea::class,
             'dining_sections' => DiningSection::class,
+            'dining_table_attributes' => DiningTableAttribute::class,
+            'dining_area_items' => DiningAreaItem::class,
         ]);
 
         Customers::extendFormFields(new AddsCustomerReservationsTabFields);
@@ -238,6 +244,14 @@ class Extension extends BaseExtension
                 'code' => 'assign_table',
             ],
         ];
+    }
+
+    #[Override]
+    public function registerSchedule(Schedule $schedule): void
+    {
+        $schedule->call(function(): void {
+            ReservationTableHold::query()->where('expires_at', '<=', now())->delete();
+        })->name('reservation-prune-table-holds')->withoutOverlapping(5)->everyFifteenMinutes();
     }
 
     public function registerLocationSettings(): array

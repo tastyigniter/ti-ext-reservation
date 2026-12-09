@@ -9,9 +9,11 @@ use DateTime;
 use Igniter\Local\Classes\WorkingSchedule;
 use Igniter\Local\Models\Location;
 use Igniter\Reservation\Classes\BookingManager;
+use Igniter\Reservation\Exceptions\TableNotAvailableException;
 use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\DiningTable;
 use Igniter\Reservation\Models\Reservation;
+use Igniter\Reservation\Models\ReservationTableHold;
 use Igniter\User\Facades\Auth;
 use Igniter\User\Models\Customer;
 use Illuminate\Database\Eloquent\Factories\Sequence;
@@ -56,7 +58,7 @@ it('returns time slots with default interval and lead time', function(): void {
     $location->shouldReceive('getReservationLeadTime')->andReturn(15);
     $location->shouldReceive('getMinReservationAdvanceTime')->andReturn(2);
     $location->shouldReceive('getMaxReservationAdvanceTime')->andReturn(90);
-    $location->shouldReceive('getSettings')->with('booking.include_start_time', 1)->andReturn(1);
+    $location->shouldReceive('shouldIncludeReservationStartTime')->andReturn(true);
     $schedule->shouldReceive('generateTimeslot')->andReturn(collect([Carbon::now()->addMinutes(30)]));
     $location->shouldReceive('newWorkingSchedule')->andReturn($schedule);
 
@@ -71,7 +73,7 @@ it('returns time slots with custom interval and lead time', function(): void {
     $location = Mockery::mock(Location::class)->makePartial();
     $schedule = Mockery::mock(WorkingSchedule::class)->makePartial();
 
-    $location->shouldReceive('getSettings')->with('booking.include_start_time', 1)->andReturn(1);
+    $location->shouldReceive('shouldIncludeReservationStartTime')->andReturn(true);
     $location->shouldReceive('getMinReservationAdvanceTime')->andReturn(2);
     $location->shouldReceive('getMaxReservationAdvanceTime')->andReturn(90);
     $schedule->shouldReceive('generateTimeslot')->andReturn(collect([Carbon::now()->addMinutes(45)]));
@@ -93,7 +95,7 @@ it('filters out past time slots based on lead time', function(): void {
     $location->shouldReceive('getMaxReservationAdvanceTime')->andReturn(90);
     $location->shouldReceive('getReservationInterval')->andReturn(30);
     $location->shouldReceive('getReservationLeadTime')->andReturn(15);
-    $location->shouldReceive('getSettings')->with('booking.include_start_time', 1)->andReturn(1);
+    $location->shouldReceive('shouldIncludeReservationStartTime')->andReturn(true);
     $location->shouldReceive('getMinReservationAdvanceTime')->andReturn(2);
     $location->shouldReceive('getMaxReservationAdvanceTime')->andReturn(90);
     $schedule->shouldReceive('generateTimeslot')->andReturn(collect([Carbon::now()->subMinutes(10), Carbon::now()->addMinutes(30)]));
@@ -117,6 +119,10 @@ it('saves reservation with provided data', function(): void {
     $customer->email = 'john@example.com';
     Auth::shouldReceive('customer')->andReturn($customer);
     $location->shouldReceive('getReservationStayTime')->andReturn(60);
+    $location->shouldReceive('getKey')->andReturn(1);
+    $location->shouldReceive('shouldLimitReservationGuests')->andReturn(false);
+    $location->shouldReceive('shouldAllowTableSelection')->andReturn(false);
+    $location->shouldReceive('shouldAutoAllocateTable')->andReturn(false);
     $manager = new BookingManager;
     $manager->useLocation($location);
 
@@ -270,4 +276,166 @@ it('checks timeslots is fully booked when no dining tables to accommodate guest'
         '2025-06-30 14:00:00',
         '2025-06-30 15:00:00',
     );
+});
+
+function makeTableSelectionManager(array $settings = []): array
+{
+    $location = Location::factory()->create();
+    $location->settings()->create([
+        'item' => 'booking',
+        'data' => array_merge([
+            'allow_table_selection' => 1,
+            'auto_allocate_table' => 1,
+            'stay_time' => 60,
+            'table_hold_minutes' => 10,
+        ], $settings),
+    ]);
+    $location = $location->fresh();
+
+    $diningArea = DiningArea::factory()->create(['location_id' => $location->getKey()]);
+    $table = DiningTable::factory()->create([
+        'dining_area_id' => $diningArea->getKey(),
+        'min_capacity' => 2,
+        'max_capacity' => 4,
+        'is_enabled' => true,
+        'is_selectable' => true,
+    ]);
+
+    $manager = new BookingManager;
+    $manager->useLocation($location);
+
+    return [$manager, $location, $table];
+}
+
+function bookingData(Carbon $dateTime, array $extra = []): array
+{
+    return array_merge([
+        'guest' => 2,
+        'first_name' => 'Jane',
+        'last_name' => 'Doe',
+        'email' => 'jane@example.com',
+        'telephone' => '1234567890',
+        'sdateTime' => $dateTime->toDateTimeString(),
+    ], $extra);
+}
+
+it('saves a reservation with the customer-chosen table and releases the hold', function(): void {
+    Event::fake(['igniter.reservation.confirmed']);
+    [$manager, $location, $table] = makeTableSelectionManager();
+    $dateTime = Carbon::now()->addDays(2)->setTime(19, 0);
+
+    $manager->tableSelection()->hold($table->getKey(), $dateTime, 2, 'token-a');
+
+    $reservation = $manager->saveReservation($manager->loadReservation(), bookingData($dateTime, [
+        'dining_table_id' => $table->getKey(),
+        'table_hold_token' => 'token-a',
+    ]));
+
+    expect($reservation->fresh()->tables->pluck('id')->all())->toBe([$table->getKey()])
+        ->and(ReservationTableHold::query()->where('token', 'token-a')->exists())->toBeFalse();
+});
+
+it('rejects a chosen table another customer is holding', function(): void {
+    Event::fake(['igniter.reservation.confirmed']);
+    [$manager, , $table] = makeTableSelectionManager();
+    $dateTime = Carbon::now()->addDays(2)->setTime(19, 0);
+
+    $manager->tableSelection()->hold($table->getKey(), $dateTime, 2, 'token-a');
+
+    expect(fn() => $manager->saveReservation($manager->loadReservation(), bookingData($dateTime, [
+        'dining_table_id' => $table->getKey(),
+        'table_hold_token' => 'token-b',
+    ])))->toThrow(TableNotAvailableException::class)
+        ->and(Reservation::query()->where('email', 'jane@example.com')->exists())->toBeFalse();
+});
+
+it('rejects a chosen table already booked at an overlapping time', function(): void {
+    Event::fake(['igniter.reservation.confirmed']);
+    [$manager, , $table] = makeTableSelectionManager();
+    $dateTime = Carbon::now()->addDays(2)->setTime(19, 0);
+
+    $manager->saveReservation($manager->loadReservation(), bookingData($dateTime, ['dining_table_id' => $table->getKey()]));
+
+    expect(fn() => $manager->saveReservation($manager->loadReservation(), bookingData($dateTime->copy()->addMinutes(30), [
+        'dining_table_id' => $table->getKey(),
+    ])))->toThrow(TableNotAvailableException::class);
+});
+
+it('does not double-book the only table with overlapping auto-assigned bookings', function(): void {
+    Event::fake(['igniter.reservation.confirmed']);
+    [$manager, , $table] = makeTableSelectionManager(['allow_table_selection' => 0]);
+    $dateTime = Carbon::now()->addDays(2)->setTime(19, 0);
+
+    $first = $manager->saveReservation($manager->loadReservation(), bookingData($dateTime));
+
+    expect($first->fresh()->tables->pluck('id')->all())->toBe([$table->getKey()])
+        ->and(fn() => $manager->saveReservation($manager->loadReservation(), bookingData($dateTime->copy()->addMinutes(15))))
+        ->toThrow(TableNotAvailableException::class);
+});
+
+it('auto-assigns when the customer chose no table', function(): void {
+    Event::fake(['igniter.reservation.confirmed']);
+    [$manager, , $table] = makeTableSelectionManager();
+    $dateTime = Carbon::now()->addDays(2)->setTime(19, 0);
+
+    $reservation = $manager->saveReservation($manager->loadReservation(), bookingData($dateTime));
+
+    expect($reservation->fresh()->tables->pluck('id')->all())->toBe([$table->getKey()]);
+});
+
+it('ignores a chosen table when table selection is turned off', function(): void {
+    Event::fake(['igniter.reservation.confirmed']);
+    [$manager, , $table] = makeTableSelectionManager(['allow_table_selection' => 0, 'auto_allocate_table' => 0]);
+    $dateTime = Carbon::now()->addDays(2)->setTime(19, 0);
+
+    $reservation = $manager->saveReservation($manager->loadReservation(), bookingData($dateTime, [
+        'dining_table_id' => $table->getKey(),
+    ]));
+
+    expect($reservation->fresh()->tables)->toBeEmpty();
+});
+
+it('leaves the reservation unassigned when auto allocation and table selection are off', function(): void {
+    Event::fake(['igniter.reservation.confirmed']);
+    [$manager, , $table] = makeTableSelectionManager(['allow_table_selection' => 0, 'auto_allocate_table' => 0]);
+    $dateTime = Carbon::now()->addDays(2)->setTime(19, 0);
+
+    $manager->saveReservation($manager->loadReservation(), bookingData($dateTime));
+    $second = $manager->saveReservation($manager->loadReservation(), bookingData($dateTime));
+
+    expect($second->exists)->toBeTrue()
+        ->and($second->fresh()->tables)->toBeEmpty();
+});
+
+it('rejects a booking that would exceed the guest limit for the timeslot', function(): void {
+    Event::fake(['igniter.reservation.confirmed']);
+    [$manager, $location] = makeTableSelectionManager(['limit_guests' => 1, 'limit_guests_count' => 3, 'auto_allocate_table' => 0]);
+    $dateTime = Carbon::now()->addDays(2)->setTime(19, 0);
+
+    $manager->saveReservation($manager->loadReservation(), bookingData($dateTime));
+
+    expect($manager->isGuestLimitReached($dateTime, 2))->toBeTrue()
+        ->and($manager->isGuestLimitReached($dateTime, 1))->toBeFalse()
+        ->and(fn() => $manager->saveReservation($manager->loadReservation(), bookingData($dateTime)))
+        ->toThrow(TableNotAvailableException::class);
+});
+
+it('counts held tables as booked when listing fully booked timeslots', function(): void {
+    [$manager, $location, $table] = makeTableSelectionManager();
+    $dateTime = Carbon::now()->addDays(2)->setTime(19, 0);
+
+    $manager->tableSelection()->hold($table->getKey(), $dateTime, 2, 'token-a');
+
+    $slots = collect([$dateTime->copy(), $dateTime->copy()->addMinutes(60)]);
+
+    expect($manager->isTimeslotsFullyBookedOn($slots, $dateTime->copy()->startOfDay(), 2))
+        ->toBe([0 => $dateTime->toDateTimeString()])
+        ->and($manager->isTimeslotsFullyBookedOn($slots, $dateTime->copy()->startOfDay(), 2, 'token-a'))
+        ->toBe([]);
+});
+
+it('does not limit guests when the guest limit is zero', function(): void {
+    [$manager] = makeTableSelectionManager(['limit_guests' => 1, 'limit_guests_count' => 0]);
+
+    expect($manager->isGuestLimitReached(Carbon::now()->addDays(2)->setTime(19, 0), 50))->toBeFalse();
 });

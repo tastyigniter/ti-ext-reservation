@@ -528,6 +528,7 @@ it('returns correct event details', function(): void {
                 'extra_capacity' => 0,
                 'is_combo' => false,
                 'is_enabled' => $diningTable->is_enabled,
+                'is_selectable' => false,
                 'nest_left' => 29,
                 'nest_right' => 30,
                 'priority' => $diningTable->priority,

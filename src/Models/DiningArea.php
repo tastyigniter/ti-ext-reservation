@@ -32,6 +32,7 @@ use Illuminate\Support\Collection;
  * @property-read Collection<int, DiningTable> $dining_table_solos
  * @property-read Collection<int, DiningTable> $dining_table_combos
  * @property-read Collection<int, DiningTable> $available_tables
+ * @property-read Collection<int, DiningAreaItem> $items
  * @method static Builder<static>|DiningArea query()
  * @method static Builder<static>|DiningArea dropdown(string $column, string $key = null)
  * @method static BelongsTo<static>|DiningArea location()
@@ -40,6 +41,7 @@ use Illuminate\Support\Collection;
  * @method static HasMany<static>|DiningArea dining_table_solos()
  * @method static HasMany<static>|DiningArea dining_table_combos()
  * @method static HasMany<static>|DiningArea available_tables()
+ * @method static HasMany<static>|DiningArea items()
  * @mixin Model
  */
 class DiningArea extends Model
@@ -65,6 +67,7 @@ class DiningArea extends Model
             'dining_table_solos' => [DiningTable::class, 'scope' => 'whereIsNotCombo'],
             'dining_table_combos' => [DiningTable::class, 'scope' => 'whereIsCombo'],
             'available_tables' => [DiningTable::class, 'scope' => 'whereIsRoot'],
+            'items' => [DiningAreaItem::class, 'delete' => true],
         ],
         'belongsTo' => [
             'location' => [Location::class],
@@ -79,6 +82,11 @@ class DiningArea extends Model
     public function getTablesForFloorPlan()
     {
         return $this->available_tables->map(fn(DiningTable $diningTable, int $key) => $diningTable->toFloorPlanArray());
+    }
+
+    public function getItemsForFloorPlan()
+    {
+        return $this->items->map(fn(DiningAreaItem $item): array => $item->toFloorPlanArray())->values();
     }
 
     public function getDiningTablesWithReservation($reservations)
@@ -122,7 +130,15 @@ class DiningArea extends Model
                 $newTable = $table->replicate();
                 $newTable->dining_area_id = $newDiningArea->getKey();
                 $newTable->save();
+                $newTable->table_attributes()->sync($table->table_attributes->pluck('id')->all());
             });
+
+        $this->items->each(function(DiningAreaItem $item) use ($newDiningArea): void {
+            /** @var DiningAreaItem $newItem */
+            $newItem = $item->replicate();
+            $newItem->dining_area_id = $newDiningArea->getKey();
+            $newItem->save();
+        });
 
         return $newDiningArea;
     }

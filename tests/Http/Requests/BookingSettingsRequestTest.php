@@ -37,3 +37,12 @@ it('validates rules correctly', function(): void {
         ->and($rules['max_advance_time'])->toBe(['nullable', 'integer', 'min:0', 'max:999'])
         ->and($rules['cancellation_timeout'])->toBe(['nullable', 'integer', 'min:0', 'max:999']);
 });
+
+it('validates table selection settings', function(): void {
+    $request = new BookingSettingsRequest;
+
+    expect($request->rules()['allow_table_selection'])->toBe(['boolean'])
+        ->and($request->rules()['table_hold_minutes'])->toBe(['nullable', 'integer', 'min:1', 'max:60'])
+        ->and($request->attributes()['allow_table_selection'])->toBe(lang('igniter.reservation::default.label_allow_table_selection'))
+        ->and($request->attributes()['table_hold_minutes'])->toBe(lang('igniter.reservation::default.label_table_hold_minutes'));
+});

@@ -7,6 +7,8 @@ namespace Igniter\Reservation\Tests\FormWidgets;
 use Igniter\Admin\Classes\AdminController;
 use Igniter\Admin\Classes\FormField;
 use Igniter\Reservation\FormWidgets\FloorPlanner;
+use Igniter\Reservation\Models\DiningArea;
+use Igniter\Reservation\Models\DiningAreaItem;
 use Igniter\Reservation\Models\Reservation;
 use Igniter\System\Facades\Assets;
 use Mockery;
@@ -69,4 +71,35 @@ it('returns no save data for getSaveValue', function(): void {
     $result = $this->floorPlanner->getSaveValue('any value');
 
     expect($result)->toBe(FormField::NO_SAVE_DATA);
+});
+
+it('saves floor plan item positions and sizes', function(): void {
+    $diningArea = DiningArea::factory()->create();
+    $item = DiningAreaItem::factory()->create(['dining_area_id' => $diningArea->getKey(), 'width' => 100, 'height' => 50]);
+    $this->floorPlanner->model = $diningArea;
+
+    request()->merge(['state' => json_encode([
+        'stage' => ['x' => 0, 'y' => 0, 'scaleX' => 1, 'scaleY' => 1],
+        'groups' => [],
+        'items' => [['id' => 'item-'.$item->getKey(), 'x' => 40, 'y' => 60, 'rotation' => 90, 'width' => 220.4, 'height' => 80]],
+    ])]);
+
+    $this->floorPlanner->onSaveState();
+
+    $item->refresh();
+    expect($item->width)->toBe(220)
+        ->and($item->height)->toBe(80)
+        ->and($item->layout)->toBe(['x' => 40, 'y' => 60, 'rotation' => 90]);
+});
+
+it('provides items and the item connector alias when configured', function(): void {
+    $diningArea = DiningArea::factory()->create();
+    DiningAreaItem::factory()->create(['dining_area_id' => $diningArea->getKey(), 'name' => 'Bar']);
+    $this->floorPlanner->model = $diningArea;
+    $this->floorPlanner->itemConnectorField = 'items';
+
+    $this->floorPlanner->prepareVars();
+
+    expect($this->floorPlanner->vars['diningItems']->pluck('name')->all())->toBe(['Bar'])
+        ->and($this->floorPlanner->vars['itemConnectorWidgetAlias'])->toEndWith('Items');
 });

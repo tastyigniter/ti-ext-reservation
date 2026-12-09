@@ -22,6 +22,32 @@ return [
                     'condition' => 'checked',
                 ],
             ],
+            'allow_table_selection' => [
+                'label' => 'lang:igniter.reservation::default.label_allow_table_selection',
+                'accordion' => 'lang:igniter.reservation::default.text_tab_reservation',
+                'default' => 0,
+                'type' => 'switch',
+                'span' => 'left',
+                'comment' => 'lang:igniter.reservation::default.help_allow_table_selection',
+                'trigger' => [
+                    'action' => 'enable',
+                    'field' => 'is_enabled',
+                    'condition' => 'checked',
+                ],
+            ],
+            'table_hold_minutes' => [
+                'label' => 'lang:igniter.reservation::default.label_table_hold_minutes',
+                'accordion' => 'lang:igniter.reservation::default.text_tab_reservation',
+                'default' => 10,
+                'type' => 'number',
+                'span' => 'right',
+                'comment' => 'lang:igniter.reservation::default.help_table_hold_minutes',
+                'trigger' => [
+                    'action' => 'show',
+                    'field' => 'allow_table_selection',
+                    'condition' => 'checked',
+                ],
+            ],
             'time_interval' => [
                 'label' => 'lang:igniter.reservation::default.label_reservation_time_interval',
                 'accordion' => 'lang:igniter.reservation::default.text_tab_reservation',
