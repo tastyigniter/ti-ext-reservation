@@ -11,3 +11,9 @@ parameters:
     ignoreErrors:
         - '#PHPDoc tag @var#'
         - identifier: generics.notGeneric
+        # Core adds these with Blueprint::mixin() at runtime. Whether Larastan sees them depends on the
+        # installed core and how the app boots, so don't fail when the error doesn't occur.
+        -
+            message: '#^Call to an undefined method Illuminate\\Database\\Schema\\Blueprint\:\:(dropForeignKeyIfExists|dropIndexIfExists)\(\)\.$#'
+            identifier: method.notFound
+            reportUnmatched: false
