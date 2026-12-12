@@ -53,3 +53,17 @@ it('returns false if status attribute condition is not met', function(): void {
 
     expect((new ReservationStatusAttribute)->isTrue($params))->toBeFalse();
 });
+
+it('works with reservation events only', function(): void {
+    expect((new ReservationStatusAttribute)->eventGroups())->toBe(['reservation']);
+});
+
+it('lists reservation statuses as value options', function(): void {
+    $status = Status::factory()->create(['status_name' => 'Test Reservation Status', 'status_for' => 'reservation']);
+    $orderStatus = Status::factory()->create(['status_name' => 'Test Order Status', 'status_for' => 'order']);
+
+    $options = (new ReservationStatusAttribute)->getStatusIdOptions();
+
+    expect($options)->toHaveKey($status->getKey(), 'Test Reservation Status')
+        ->and($options)->not->toHaveKey($orderStatus->getKey());
+});

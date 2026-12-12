@@ -9,6 +9,7 @@ use Igniter\Admin\Classes\FormField;
 use Igniter\Admin\Traits\FormModelWidget;
 use Igniter\Admin\Traits\ValidatesForm;
 use Igniter\Reservation\Models\DiningArea;
+use Igniter\Reservation\Models\DiningAreaItem;
 use Igniter\Reservation\Models\DiningTable;
 use Override;
 
@@ -46,6 +47,11 @@ class FloorPlanner extends BaseFormWidget
 
     public $connectorField = 'dining_tables';
 
+    /**
+     * @var string|null Connector field used to add and edit non-bookable floor plan items.
+     */
+    public $itemConnectorField;
+
     public $formTitle = 'Edit table';
 
     /**
@@ -66,6 +72,7 @@ class FloorPlanner extends BaseFormWidget
             'sectionColors',
             'relationFrom',
             'connectorField',
+            'itemConnectorField',
             'formTitle',
             'scope',
         ]);
@@ -88,6 +95,12 @@ class FloorPlanner extends BaseFormWidget
         $this->vars['sectionColors'] = $this->sectionColors();
         $this->vars['diningTables'] = $this->formField->options();
         $this->vars['connectorWidgetAlias'] = $this->getConnectorWidgetAlias();
+        $this->vars['diningItems'] = $this->itemConnectorField
+            ? $this->model->getItemsForFloorPlan()
+            : [];
+        $this->vars['itemConnectorWidgetAlias'] = $this->itemConnectorField
+            ? $this->getConnectorWidgetAlias($this->itemConnectorField)
+            : null;
     }
 
     #[Override]
@@ -110,6 +123,13 @@ class FloorPlanner extends BaseFormWidget
             'groups.*.x' => ['required', 'numeric'],
             'groups.*.y' => ['required', 'numeric'],
             'groups.*.rotation' => ['required', 'numeric'],
+            'items' => ['sometimes', 'array'],
+            'items.*.id' => ['required', 'string'],
+            'items.*.x' => ['required', 'numeric'],
+            'items.*.y' => ['required', 'numeric'],
+            'items.*.rotation' => ['required', 'numeric'],
+            'items.*.width' => ['required', 'numeric', 'min:10', 'max:2000'],
+            'items.*.height' => ['required', 'numeric', 'min:10', 'max:2000'],
         ]);
 
         $this->model->floor_plan = array_only($state, 'stage');
@@ -121,6 +141,21 @@ class FloorPlanner extends BaseFormWidget
             if ($table = $this->model->dining_tables()->find($id)) {
                 $table->seat_layout = $group;
                 $table->save();
+            }
+        });
+
+        collect(array_get($state, 'items', []))->each(function(array $itemState): void {
+            $id = str_after(array_get($itemState, 'id'), 'item-');
+            /** @var DiningAreaItem $item */
+            if ($item = $this->model->items()->find($id)) {
+                $item->width = (int)round((float)$itemState['width']);
+                $item->height = (int)round((float)$itemState['height']);
+                $item->layout = [
+                    'x' => (float)$itemState['x'],
+                    'y' => (float)$itemState['y'],
+                    'rotation' => (float)$itemState['rotation'],
+                ];
+                $item->save();
             }
         });
     }
@@ -141,10 +176,10 @@ class FloorPlanner extends BaseFormWidget
         return $colors;
     }
 
-    protected function getConnectorWidgetAlias(): string
+    protected function getConnectorWidgetAlias(?string $connectorField = null): string
     {
         $formAlias = $this->controller->widgets['form']->alias ?? 'form';
 
-        return $formAlias.studly_case(name_to_id($this->connectorField));
+        return $formAlias.studly_case(name_to_id($connectorField ?? $this->connectorField));
     }
 }

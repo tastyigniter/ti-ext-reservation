@@ -58,4 +58,33 @@ class LocationAction extends ModelAction
     {
         return (bool)$this->model->getSettings('booking.auto_allocate_table', 1);
     }
+
+    public function shouldAllowTableSelection(): bool
+    {
+        return (bool)$this->model->getSettings('booking.allow_table_selection', 0);
+    }
+
+    public function getTableHoldMinutes(): int
+    {
+        return max(1, (int)$this->model->getSettings('booking.table_hold_minutes', 10));
+    }
+
+    public function shouldIncludeReservationStartTime(): bool
+    {
+        // The settings form saves 'reservation_include_start_time'; older code read 'include_start_time'.
+        return (bool)$this->model->getSettings(
+            'booking.reservation_include_start_time',
+            $this->model->getSettings('booking.include_start_time', 1),
+        );
+    }
+
+    public function shouldLimitReservationGuests(): bool
+    {
+        return (bool)$this->model->getSettings('booking.limit_guests', 0);
+    }
+
+    public function getReservationGuestLimit(): int
+    {
+        return (int)$this->model->getSettings('booking.limit_guests_count', 20);
+    }
 }

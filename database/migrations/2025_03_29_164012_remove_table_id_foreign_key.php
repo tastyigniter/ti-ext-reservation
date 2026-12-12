@@ -15,6 +15,4 @@ return new class extends Migration
             $table->dropIndexIfExists('reservations_table_id_foreign');
         });
     }
-
-    public function down(): void {}
 };

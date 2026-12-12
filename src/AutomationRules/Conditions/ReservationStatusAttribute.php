@@ -24,29 +24,49 @@ class ReservationStatusAttribute extends BaseModelAttributesCondition
         ];
     }
 
+    /**
+     * Event groups this condition works with, used to filter the automation editor.
+     * @return array<int, string>
+     */
+    public function eventGroups(): array
+    {
+        return ['reservation'];
+    }
+
     #[Override]
     public function defineModelAttributes(): array
     {
         return [
             'status_id' => [
                 'label' => 'Status ID',
+                'input' => 'select',
+                'values' => 'getStatusIdOptions',
+                'multiple' => true,
+                'operators' => ['in', 'not_in'],
             ],
             'status_name' => [
                 'label' => 'Status Name',
+                'operators' => ['is', 'is_not', 'contains', 'does_not_contain', 'is_empty', 'is_not_empty'],
             ],
             'notify_customer' => [
                 'label' => 'Notify Customer',
+                'type' => 'boolean',
+                'operators' => ['is', 'is_not'],
             ],
         ];
+    }
+
+    public function getStatusIdOptions(): array
+    {
+        return Status::getDropdownOptionsForReservation()->all();
     }
 
     /**
      * Checks whether the condition is TRUE for specified parameters
      * @param array $params Specifies a list of parameters as an associative array.
-     * @return bool
      */
     #[Override]
-    public function isTrue(&$params)
+    public function isTrue(&$params): bool
     {
         $status = array_get($params, 'status');
         if (!$status instanceof Status) {

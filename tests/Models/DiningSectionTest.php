@@ -38,6 +38,14 @@ it('returns correct priority options', function(): void {
     expect($diningSection->getPriorityOptions())->toBe($expectedOptions);
 });
 
+it('keeps a section priority outside the 0-9 range as an option', function(): void {
+    $model = new DiningSection;
+    $model->priority = 42;
+    $options = $model->getPriorityOptions();
+
+    expect($options)->toHaveCount(11)->and($options[42])->toBe('42');
+});
+
 it('applies where is reservable scope', function(): void {
     $builder = Mockery::mock(Builder::class);
     $builder->shouldReceive('where')->with('is_enabled', 1)->once()->andReturnSelf();

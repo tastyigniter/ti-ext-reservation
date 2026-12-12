@@ -14,6 +14,7 @@ use Igniter\Reservation\Http\Requests\DiningAreaRequest;
 use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\DiningSection;
 use Igniter\Reservation\Models\DiningTable;
+use Igniter\Reservation\Models\DiningTableAttribute;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Event;
 
@@ -86,7 +87,7 @@ class DiningAreas extends AdminController
             }
 
             $formModel = $this->asExtension('FormController')->getFormModel();
-            if ($form->model instanceof DiningSection && isset($fields['location_id']) && !$fields['location_id']->value) {
+            if (($form->model instanceof DiningSection || $form->model instanceof DiningTableAttribute) && isset($fields['location_id']) && !$fields['location_id']->value) {
                 $fields['location_id']->value = $formModel->location_id;
             }
         });

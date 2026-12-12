@@ -1,6 +1,9 @@
 <?php
 
+use Igniter\Reservation\Http\Requests\DiningAreaItemRequest;
+use Igniter\Reservation\Http\Requests\DiningTableAttributeRequest;
 use Igniter\Reservation\Models\DiningSection;
+use Igniter\Reservation\Models\DiningTableAttribute;
 
 return [
     'list' => [
@@ -118,6 +121,18 @@ return [
                     'placeholder' => 'igniter.reservation::default.dining_areas.help_dining_sections',
                     'formName' => 'igniter.reservation::default.dining_areas.text_dining_section',
                 ],
+                '_dining_table_attributes' => [
+                    'label' => 'igniter.reservation::default.dining_areas.label_table_attributes',
+                    'tab' => 'igniter.reservation::default.dining_areas.text_tab_tables',
+                    'type' => 'recordeditor',
+                    'context' => ['edit', 'preview'],
+                    'mode' => 'checkbox',
+                    'form' => 'dining_table_attribute',
+                    'modelClass' => DiningTableAttribute::class,
+                    'request' => DiningTableAttributeRequest::class,
+                    'placeholder' => 'igniter.reservation::default.dining_areas.help_table_attributes',
+                    'formName' => 'igniter.reservation::default.dining_areas.text_table_attribute',
+                ],
                 'dining_table_solos' => [
                     'label' => 'igniter.reservation::default.dining_areas.label_tables',
                     'tab' => 'igniter.reservation::default.dining_areas.text_tab_tables',
@@ -146,12 +161,24 @@ return [
                     'partial' => 'form/dining_table_info',
                 ],
 
+                'items' => [
+                    'label' => 'igniter.reservation::default.dining_areas.label_dining_area_items',
+                    'tab' => 'igniter.reservation::default.dining_areas.text_tab_table_layout',
+                    'type' => 'connector',
+                    'context' => 'edit',
+                    'form' => 'dining_area_item',
+                    'request' => DiningAreaItemRequest::class,
+                    'partial' => 'form/dining_area_item_info',
+                    'formName' => 'igniter.reservation::default.dining_areas.text_dining_area_item',
+                    'commentAbove' => 'igniter.reservation::default.dining_areas.help_dining_area_items',
+                ],
                 'floor_plan' => [
                     'tab' => 'igniter.reservation::default.dining_areas.text_tab_table_layout',
                     'type' => 'floorplanner',
                     'context' => 'edit',
                     'options' => 'getTablesForFloorPlan',
                     'connectorField' => 'dining_table_solos',
+                    'itemConnectorField' => 'items',
                 ],
             ],
         ],

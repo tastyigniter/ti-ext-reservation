@@ -77,3 +77,33 @@ it('returns false when auto allocate table is disabled', function(): void {
 
     expect((new LocationAction($location))->shouldAutoAllocateTable())->toBeFalse();
 });
+
+it('returns table selection settings', function(): void {
+    $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('getSettings')->with('booking.allow_table_selection', 0)->andReturn('1');
+    $location->shouldReceive('getSettings')->with('booking.table_hold_minutes', 10)->andReturn(0);
+
+    $action = new LocationAction($location);
+
+    expect($action->shouldAllowTableSelection())->toBeTrue()
+        ->and($action->getTableHoldMinutes())->toBe(1);
+});
+
+it('reads include start time from the settings form key with legacy fallback', function(): void {
+    $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('getSettings')->with('booking.include_start_time', 1)->andReturn(1);
+    $location->shouldReceive('getSettings')->with('booking.reservation_include_start_time', 1)->andReturn('0');
+
+    expect((new LocationAction($location))->shouldIncludeReservationStartTime())->toBeFalse();
+});
+
+it('returns guest limit settings', function(): void {
+    $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('getSettings')->with('booking.limit_guests', 0)->andReturn(1);
+    $location->shouldReceive('getSettings')->with('booking.limit_guests_count', 20)->andReturn(30);
+
+    $action = new LocationAction($location);
+
+    expect($action->shouldLimitReservationGuests())->toBeTrue()
+        ->and($action->getReservationGuestLimit())->toBe(30);
+});

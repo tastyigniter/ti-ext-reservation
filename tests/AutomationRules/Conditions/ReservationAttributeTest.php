@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Igniter\Reservation\Tests\AutomationRules\Conditions;
 
 use Carbon\Carbon;
+use Igniter\Admin\Models\Status;
 use Igniter\Automation\AutomationException;
+use Igniter\Local\Models\Location;
 use Igniter\Reservation\AutomationRules\Conditions\ReservationAttribute;
 use Igniter\Reservation\Models\Reservation;
 use Mockery;
@@ -73,4 +75,20 @@ it('evaluates condition as true if reservation attribute condition is met', func
     $params = ['reservation' => $reservation];
 
     expect($condition->isTrue($params))->toBeTrue();
+});
+
+it('works with reservation events only', function(): void {
+    expect((new ReservationAttribute)->eventGroups())->toBe(['reservation']);
+});
+
+it('lists enabled locations and reservation statuses as value options', function(): void {
+    $location = Location::factory()->create(['location_name' => 'Test Location', 'location_status' => 1]);
+    $status = Status::factory()->create(['status_name' => 'Test Reservation Status', 'status_for' => 'reservation']);
+    $orderStatus = Status::factory()->create(['status_name' => 'Test Order Status', 'status_for' => 'order']);
+
+    $condition = new ReservationAttribute;
+
+    expect($condition->getLocationIdOptions())->toHaveKey($location->getKey(), 'Test Location')
+        ->and($condition->getStatusIdOptions())->toHaveKey($status->getKey(), 'Test Reservation Status')
+        ->and($condition->getStatusIdOptions())->not->toHaveKey($orderStatus->getKey());
 });

@@ -32,6 +32,7 @@ use Kalnoy\Nestedset\Collection as NestedSetCollection;
  * @property int $extra_capacity
  * @property bool $is_combo
  * @property bool $is_enabled
+ * @property bool $is_selectable
  * @property int|null $nest_left
  * @property int|null $nest_right
  * @property int $priority
@@ -46,6 +47,7 @@ use Kalnoy\Nestedset\Collection as NestedSetCollection;
  * @property-read DiningArea|null $dining_area
  * @property-read DiningSection|null $dining_section
  * @property-read Collection<int, Reservation> $reservations
+ * @property-read Collection<int, DiningTableAttribute> $table_attributes
  * @method static Collection<int, DiningTable> descendants()
  * @method static Builder<static>|DiningTable sync($relations, $deleting = true)
  * @method static Builder<static>|DiningTable query()
@@ -53,6 +55,8 @@ use Kalnoy\Nestedset\Collection as NestedSetCollection;
  * @method static BelongsTo<static>|DiningTable dining_area()
  * @method static BelongsTo<static>|DiningTable dining_section()
  * @method static BelongsToMany<static>|DiningTable reservations()
+ * @method static BelongsToMany<static>|DiningTable table_attributes()
+ * @method static Builder<static>|DiningTable whereIsSelectable()
  * @method static Builder<static>|DiningTable whereIsReservable()
  * @method static Builder<static>|DiningTable whereIsAvailableOn($dateTime, $duration)
  * @method static Builder<static>|DiningTable whereIsAvailableForDate($date)
@@ -83,6 +87,7 @@ class DiningTable extends Model
         'priority' => 'integer',
         'is_combo' => 'boolean',
         'is_enabled' => 'boolean',
+        'is_selectable' => 'boolean',
         'seat_layout' => 'array',
     ];
 
@@ -96,6 +101,12 @@ class DiningTable extends Model
         ],
         'belongsToMany' => [
             'reservations' => [Reservation::class, 'table' => 'reservation_tables', 'otherKey' => 'reservation_id'],
+            'table_attributes' => [
+                DiningTableAttribute::class,
+                'table' => 'dining_table_attribute_values',
+                'foreignKey' => 'dining_table_id',
+                'otherKey' => 'dining_table_attribute_id',
+            ],
         ],
         'hasOneThrough' => [
             'location' => [
@@ -112,6 +123,7 @@ class DiningTable extends Model
     public $attributes = [
         'priority' => 0,
         'extra_capacity' => 0,
+        'is_selectable' => false,
     ];
 
     public function getDiningSectionIdOptions()
@@ -123,9 +135,26 @@ class DiningTable extends Model
             : [];
     }
 
+    public function getTableAttributesOptions()
+    {
+        return DiningTableAttribute::query()
+            ->whereHasLocation($this->dining_area?->location_id)
+            ->orderBy('priority', 'desc')
+            ->dropdown('name');
+    }
+
     public function getPriorityOptions()
     {
-        return collect(range(0, 9))->map(fn($priority): string => lang('igniter.reservation::default.dining_tables.text_priority_'.$priority))->all();
+        $options = collect(range(0, 9))->map(fn($priority): string => lang('igniter.reservation::default.dining_tables.text_priority_'.$priority))->all();
+
+        // Keep a priority set outside 0-9 (e.g. by imports or seeders), so saving the form doesn't reset it
+        $current = (int)$this->priority;
+        if (!array_key_exists($current, $options)) {
+            $options[$current] = (string)$current;
+            ksort($options);
+        }
+
+        return $options;
     }
 
     //
@@ -169,6 +198,12 @@ class DiningTable extends Model
             'tableColor' => null,
             'seatColor' => null,
             'customerName' => null,
+            'isSelectable' => (bool)$this->is_selectable,
+            'attributes' => $this->table_attributes
+                ->filter(fn(DiningTableAttribute $attribute): bool => $attribute->is_enabled)
+                ->map(fn(DiningTableAttribute $attribute): array => $attribute->toFloorPlanArray())
+                ->values()
+                ->all(),
         ];
 
         if (!is_null($reservation)) {

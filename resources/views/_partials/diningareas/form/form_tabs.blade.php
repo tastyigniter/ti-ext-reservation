@@ -26,6 +26,10 @@
                         <div class="col-md-4">
                             <h5 class="mb-3">@lang($fields['_dining_sections']->label)</h5>
                             {!! $this->renderFieldElement($fields['_dining_sections']) !!}
+                            @isset($fields['_dining_table_attributes'])
+                                <h5 class="mt-4 mb-3">@lang($fields['_dining_table_attributes']->label)</h5>
+                                {!! $this->renderFieldElement($fields['_dining_table_attributes']) !!}
+                            @endisset
                         </div>
                         @isset($fields['dining_table_solos'])
                             <div class="col-md-8">

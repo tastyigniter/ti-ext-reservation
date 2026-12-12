@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Reservation\Models;
 
 use Carbon\Carbon;
+use DateTimeInterface;
 use Igniter\Admin\Models\Concerns\GeneratesHash;
 use Igniter\Admin\Models\Concerns\LogsStatusHistory;
 use Igniter\Admin\Models\Status;
@@ -393,10 +394,26 @@ class Reservation extends Model
         return true;
     }
 
+    /**
+     * Total guests booked to start at the given timeslot (within 2 minutes), excluding canceled reservations.
+     */
+    public static function sumGuestsAtTimeslot(int $locationId, DateTimeInterface $timeslot): int
+    {
+        $startTime = Carbon::parse($timeslot)->subMinutes(2);
+        $endTime = Carbon::parse($timeslot)->addMinutes(2);
+
+        return (int)self::query()
+            ->where('location_id', $locationId)
+            ->whereNotIn('status_id', [0, (int)setting('canceled_reservation_status')])
+            ->whereBetweenReservationDateTime($startTime->toDateTimeString(), $endTime->toDateTimeString())
+            ->sum('guest_num');
+    }
+
     public static function listFullyBookedTimeslots(
         array $dateTimes,
         int $locationId,
         ?int $noOfGuest = null,
+        ?string $holdToken = null,
     ): array {
         // Get all available tables for the location
         $totalAvailableTables = DiningTable::query()
@@ -429,15 +446,37 @@ class Reservation extends Model
             ->where('dining_tables.max_capacity', '>=', $noOfGuest)
             ->get();
 
+        // Tables customers are holding while they book count as booked too
+        $heldTables = ReservationTableHold::query()
+            ->join('dining_tables', 'dining_tables.id', '=', 'reservation_table_holds.dining_table_id')
+            ->select(['reservation_table_holds.*'])
+            ->where('reservation_table_holds.location_id', $locationId)
+            ->whereIsActive()
+            ->whereNotToken($holdToken)
+            ->where('start_at', '<=', make_carbon(max($dateTimes))->toDateTimeString())
+            ->where('end_at', '>', make_carbon(min($dateTimes))->toDateTimeString())
+            ->when($noOfGuest, fn($query) => $query
+                ->where('dining_tables.min_capacity', '<=', $noOfGuest)
+                ->where('dining_tables.max_capacity', '>=', $noOfGuest))
+            ->get();
+
         // Find timeslots where all available tables are booked
         return collect($dateTimes)
-            ->filter(fn($dateTime): bool => $bookedTables->filter(function($reservation) use ($dateTime): bool {
+            ->filter(function($dateTime) use ($bookedTables, $heldTables, $totalAvailableTables): bool {
                 $dateTime = make_carbon($dateTime);
 
-                return $dateTime->gte($reservation->reservation_datetime)
-                    && $dateTime->lt($reservation->reservation_end_datetime);
-            })->unique('dining_table_id')->count() >= $totalAvailableTables,
-            )->all();
+                $bookedIds = $bookedTables
+                    ->filter(fn($reservation): bool => $dateTime->gte($reservation->reservation_datetime)
+                        && $dateTime->lt($reservation->reservation_end_datetime))
+                    ->pluck('dining_table_id');
+
+                $heldIds = $heldTables
+                    ->filter(fn(ReservationTableHold $hold): bool => $dateTime->gte($hold->start_at)
+                        && $dateTime->lt($hold->end_at))
+                    ->pluck('dining_table_id');
+
+                return $bookedIds->merge($heldIds)->unique()->count() >= $totalAvailableTables;
+            })->all();
     }
 
     public function getNextBookableTable(): Collection
@@ -453,7 +492,13 @@ class Reservation extends Model
                 'dateTime' => $this->reservation_datetime,
                 'guestNum' => $this->guest_num,
                 'duration' => $this->duration,
-            ])->get();
+            ])
+            // Skip tables customers are holding while they book
+            ->whereNotIn('dining_tables.id', ReservationTableHold::heldTableIds(
+                $this->reservation_datetime,
+                $this->reservation_datetime->copy()->addMinutes((int)$this->duration ?: 15),
+            ))
+            ->get();
 
         if (!$diningTable = $this->getNextBookableTableInSection($diningTables)) {
             $diningTable = $diningTables->first();

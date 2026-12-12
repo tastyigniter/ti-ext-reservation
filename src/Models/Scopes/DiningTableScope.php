@@ -52,6 +52,11 @@ class DiningTableScope extends Scope
             });
     }
 
+    public function addWhereIsSelectable()
+    {
+        return fn(Builder|DiningTable $builder) => $builder->where('dining_tables.is_selectable', 1);
+    }
+
     public function addWhereIsCombo()
     {
         return fn(Builder|DiningTable $builder) => $builder->with('dining_section')->where('is_combo', 1);
