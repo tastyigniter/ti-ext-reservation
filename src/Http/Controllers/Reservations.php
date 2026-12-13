@@ -158,6 +158,13 @@ class Reservations extends AdminController
         return $this->redirectBack();
     }
 
+    public function formAfterCreate(Reservation $model): void
+    {
+        if ($model->notify) {
+            $model->mailSend('igniter.reservation::mail.reservation', 'customer');
+        }
+    }
+
     public function edit_onDelete(?string $context = null, mixed $recordId = null)
     {
         throw_unless($this->authorize('Admin.DeleteReservations'),

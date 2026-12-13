@@ -9,6 +9,8 @@ use Igniter\Local\Facades\Location as LocationFacade;
 use Igniter\Local\Models\Location;
 use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\Reservation;
+use Igniter\System\Mail\AnonymousTemplateMailable;
+use Illuminate\Support\Facades\Mail;
 
 it('loads reservations page', function(): void {
     actingAsSuperUser()
@@ -141,6 +143,38 @@ it('creates reservation', function(): void {
         'guest_num' => 2,
     ]);
 });
+
+it('sends the confirmation when creating a reservation with notify on', function(bool $notify): void {
+    Mail::fake();
+
+    actingAsSuperUser()
+        ->post(route('igniter.reservation.reservations', ['slug' => 'create']), [
+            'Reservation' => [
+                'location_id' => 1,
+                'first_name' => 'John',
+                'last_name' => 'Doe',
+                'email' => 'john@example.com',
+                'telephone' => '1234567890',
+                'reserve_date' => '2021-01-01',
+                'reserve_time' => '12:00',
+                'guest_num' => 2,
+                'notify' => $notify ? '1' : '0',
+            ],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onSave',
+        ]);
+
+    expect(Reservation::firstWhere('email', 'john@example.com')->notify)->toBe($notify);
+
+    $sent = fn($mail): bool => $mail->getTemplateCode() === 'igniter.reservation::mail.reservation';
+    $notify
+        ? Mail::assertQueued(AnonymousTemplateMailable::class, $sent)
+        : Mail::assertNotQueued(AnonymousTemplateMailable::class, $sent);
+})->with([
+    'notify on' => [true],
+    'notify off' => [false],
+]);
 
 it('updates reservation', function(): void {
     $reservation = Reservation::factory()->create();
