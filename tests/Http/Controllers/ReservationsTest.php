@@ -7,6 +7,7 @@ namespace Igniter\Reservation\Tests\Http\Controllers;
 use Igniter\Admin\Models\Status;
 use Igniter\Local\Facades\Location as LocationFacade;
 use Igniter\Local\Models\Location;
+use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\Reservation;
 
 it('loads reservations page', function(): void {
@@ -20,6 +21,21 @@ it('loads reservation floor plan page', function(): void {
     actingAsSuperUser()
         ->get(route('igniter.reservation.reservations', ['slug' => 'floor_plan']))
         ->assertOk();
+});
+
+it('draws the chosen dining area when the floor plan filter is submitted', function(): void {
+    $diningArea = DiningArea::factory()->create();
+
+    actingAsSuperUser()
+        ->post(route('igniter.reservation.reservations', ['slug' => 'floor_plan']), [
+            'floor_plan_filter' => ['dining_area' => $diningArea->getKey()],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'floor_plan_filter::onSubmit',
+        ])
+        ->assertOk()
+        ->assertSee('data-dining-tables', false)
+        ->assertDontSee(lang('igniter.reservation::default.alert_no_selected_dining_area'));
 });
 
 it('loads reservation calender page', function(): void {

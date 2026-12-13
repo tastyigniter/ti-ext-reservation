@@ -192,6 +192,13 @@ class Reservations extends AdminController
     public function listExtendQuery($query, $alias): void
     {
         $query->with(['tables', 'status']);
+
+        // Read the chosen area here rather than when the filter scopes are defined:
+        // on a filter submit they are defined before the new values are stored.
+        if ($alias === 'floor_plan' && ($filter = $this->widgets['floor_plan_filter'] ?? null) instanceof Filter) {
+            $diningAreaId = $filter->getScopeValue('dining_area');
+            $this->vars['diningArea'] = $diningAreaId ? DiningArea::query()->find($diningAreaId) : null;
+        }
     }
 
     public function formExtendQuery($query): void
@@ -217,9 +224,6 @@ class Reservations extends AdminController
         if ($filter->alias !== 'floor_plan_filter') {
             return;
         }
-
-        $diningAreaId = $filter->getScopeValue('dining_area');
-        $this->vars['diningArea'] = $diningAreaId ? DiningArea::query()->find($diningAreaId) : null;
 
         $reserveDateScope = $filter->getScope('reserve_date');
         $reserveTimeScope = $filter->getScope('reserve_time');
