@@ -3,6 +3,7 @@
 use Igniter\Reservation\Http\Requests\DiningAreaItemRequest;
 use Igniter\Reservation\Http\Requests\DiningSectionRequest;
 use Igniter\Reservation\Http\Requests\DiningTableAttributeRequest;
+use Igniter\Reservation\Http\Requests\DiningTableRequest;
 use Igniter\Reservation\Models\DiningSection;
 use Igniter\Reservation\Models\DiningTableAttribute;
 
@@ -141,6 +142,7 @@ return [
                     'type' => 'connector',
                     'context' => 'edit',
                     'form' => 'dining_table',
+                    'request' => DiningTableRequest::class,
                     'partial' => 'form/dining_table_info',
                     'hideNewButton' => false,
                     'commentAbove' => 'igniter.reservation::default.dining_tables.help_extra_capacity',
