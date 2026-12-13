@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Igniter\Local\Tests\AutomationRules\Conditions;
 
 use Igniter\Admin\Models\Status;
+use Igniter\Admin\Models\StatusHistory;
 use Igniter\Automation\AutomationException;
+use Igniter\Automation\Models\RuleCondition;
 use Igniter\Reservation\AutomationRules\Conditions\ReservationStatusAttribute;
 use Mockery;
 
@@ -52,6 +54,21 @@ it('returns false if status attribute condition is not met', function(): void {
     $params = ['status' => $status];
 
     expect((new ReservationStatusAttribute)->isTrue($params))->toBeFalse();
+});
+
+it('evaluates the status history entry passed by the status update event', function(): void {
+    $status = Status::factory()->create(['status_name' => 'Confirmed', 'status_for' => 'reservation']);
+    $history = StatusHistory::create(['status_id' => $status->getKey()]);
+
+    $condition = new ReservationStatusAttribute(new RuleCondition([
+        'options' => [
+            ['attribute' => 'status_id', 'operator' => 'in', 'value' => [$status->getKey()]],
+            ['attribute' => 'status_name', 'operator' => 'is', 'value' => 'Confirmed'],
+        ],
+    ]));
+
+    $params = ['status' => $history];
+    expect($condition->isTrue($params))->toBeTrue();
 });
 
 it('works with reservation events only', function(): void {
