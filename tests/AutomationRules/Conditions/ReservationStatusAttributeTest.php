@@ -71,6 +71,20 @@ it('evaluates the status history entry passed by the status update event', funct
     expect($condition->isTrue($params))->toBeTrue();
 });
 
+it('reads notify customer from the status history entry', function(bool $notify): void {
+    $status = Status::factory()->create(['notify_customer' => !$notify, 'status_for' => 'reservation']);
+    $history = StatusHistory::create(['status_id' => $status->getKey(), 'notify' => $notify]);
+
+    $condition = new ReservationStatusAttribute(new RuleCondition([
+        'options' => [
+            ['attribute' => 'notify_customer', 'operator' => 'is', 'value' => '1'],
+        ],
+    ]));
+
+    $params = ['status' => $history];
+    expect($condition->isTrue($params))->toBe($notify);
+})->with([true, false]);
+
 it('works with reservation events only', function(): void {
     expect((new ReservationStatusAttribute)->eventGroups())->toBe(['reservation']);
 });

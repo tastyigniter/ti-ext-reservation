@@ -57,6 +57,14 @@ class ReservationStatusAttribute extends BaseModelAttributesCondition
         ];
     }
 
+    /**
+     * The reservation status events pass the status history entry, which stores the switch as "notify".
+     */
+    public function getNotifyCustomerAttribute($value, $model): bool
+    {
+        return (bool)($model instanceof StatusHistory ? $model->notify : $value);
+    }
+
     public function getStatusIdOptions(): array
     {
         return Status::getDropdownOptionsForReservation()->all();
