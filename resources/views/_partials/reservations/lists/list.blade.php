@@ -17,7 +17,7 @@
                                 @endif
                                 {!! $this->makePartial('lists/list_head') !!}
                                 </thead>
-                                <tbody>
+                                <tbody id="{{ $this->getId('table-body') }}">
                                 @if(count($records))
                                     {!! $this->makePartial('lists/list_body') !!}
                                 @else

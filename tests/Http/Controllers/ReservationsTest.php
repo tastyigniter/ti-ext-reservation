@@ -12,7 +12,8 @@ use Igniter\Reservation\Models\Reservation;
 it('loads reservations page', function(): void {
     actingAsSuperUser()
         ->get(route('igniter.reservation.reservations'))
-        ->assertOk();
+        ->assertOk()
+        ->assertSee('<tbody id="lists-table-body">', false);
 });
 
 it('loads reservation floor plan page', function(): void {
