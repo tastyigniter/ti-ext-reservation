@@ -278,6 +278,31 @@ it('attaches new dining section', function(): void {
     ])->exists())->toBeTrue();
 });
 
+it('refuses a dining section without a name and allows an empty description', function(): void {
+    $diningArea = DiningArea::factory()->create();
+    $save = fn(array $data) => actingAsSuperUser()
+        ->post(route('igniter.reservation.dining_areas', ['slug' => 'edit/'.$diningArea->getKey()]), [
+            'recordId' => '',
+            'DiningArea' => [
+                'recordData' => array_merge([
+                    'location_id' => $diningArea->location->getKey(),
+                    'priority' => '0',
+                    'description' => '',
+                    'is_enabled' => '1',
+                ], $data),
+            ],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'formDiningSections::onSaveRecord',
+        ]);
+
+    $save(['name' => ''])->assertJsonPath('X_IGNITER_ERROR_FIELDS.name.0', 'The Name field is required.');
+    expect(DiningSection::where('location_id', $diningArea->location->getKey())->exists())->toBeFalse();
+
+    $save(['name' => 'No Description Section']);
+    expect(DiningSection::where('name', 'No Description Section')->exists())->toBeTrue();
+});
+
 it('updates dining section', function(): void {
     $diningArea = DiningArea::factory()->create();
     $diningSection = DiningSection::factory()->create();
