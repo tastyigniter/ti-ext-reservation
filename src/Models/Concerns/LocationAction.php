@@ -19,14 +19,18 @@ class LocationAction extends ModelAction
         return (int)$this->model->getSettings('booking.time_interval', 0);
     }
 
+    /** The stay time the booking settings form starts with, used while none is set */
+    public const int DEFAULT_STAY_TIME = 45;
+
     public function getReservationLeadTime(): int
     {
-        return $this->getReservationStayTime();
+        return (int)$this->model->getSettings('booking.stay_time', 0);
     }
 
     public function getReservationStayTime(): int
     {
-        return (int)$this->model->getSettings('booking.stay_time', 0);
+        // A stay of 0 minutes would never overlap another booking, so the same table could be booked twice
+        return (int)$this->model->getSettings('booking.stay_time', 0) ?: self::DEFAULT_STAY_TIME;
     }
 
     public function getMinReservationGuestCount(): int

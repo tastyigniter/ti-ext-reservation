@@ -13,6 +13,7 @@ use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Local\Models\Location;
 use Igniter\Main\Classes\MainController;
 use Igniter\Reservation\Events\ReservationCanceledEvent;
+use Igniter\Reservation\Models\Concerns\LocationAction;
 use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\DiningSection;
 use Igniter\Reservation\Models\DiningTable;
@@ -100,6 +101,17 @@ it('sets location stay time as default duration when null', function(): void {
     $reservation->duration = null;
 
     expect($reservation->duration)->toBe(120);
+});
+
+it('sets the default stay time as duration when the location has none', function(): void {
+    $location = Location::factory()->create();
+    $reservation = Reservation::factory()->create([
+        'location_id' => $location->getKey(),
+    ]);
+
+    $reservation->duration = null;
+
+    expect($reservation->duration)->toBe(LocationAction::DEFAULT_STAY_TIME);
 });
 
 it('returns correct occasion attribute', function(): void {
