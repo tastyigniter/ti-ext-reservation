@@ -268,6 +268,34 @@ it('checks timeslots is fully booked', function(): void {
         ->and($result)->not->toContain('2025-06-30 18:00:00');
 });
 
+it('leaves a timeslot open while a table is free, whatever tables within combinations are booked', function(): void {
+    /** @var Location $location */
+    $location = Location::factory()->create();
+    $diningArea = DiningArea::factory()->create(['location_id' => $location->getKey()]);
+    $freeTable = DiningTable::factory()->create(['min_capacity' => 2, 'max_capacity' => 8, 'dining_area_id' => $diningArea->getKey()]);
+    $combo = DiningTable::factory()->create(['min_capacity' => 4, 'max_capacity' => 6, 'is_combo' => 1, 'dining_area_id' => $diningArea->getKey()]);
+    $bookedTables = collect(range(1, 2))->map(fn(): DiningTable => DiningTable::factory()->create([
+        'min_capacity' => 2, 'max_capacity' => 2, 'parent_id' => $combo->getKey(), 'dining_area_id' => $diningArea->getKey(),
+    ]));
+    foreach ($bookedTables as $bookedTable) {
+        Reservation::factory()->create([
+            'reserve_date' => '2025-06-30',
+            'reserve_time' => '19:00:00',
+            'duration' => 60,
+            'guest_num' => 2,
+            'status_id' => 1,
+            'location_id' => $location->getKey(),
+            'tables' => [$bookedTable],
+        ]);
+    }
+
+    $manager = new BookingManager;
+    $manager->useLocation($location);
+
+    expect($freeTable->fresh()->parent_id)->toBeNull()
+        ->and($manager->isTimeslotsFullyBookedOn(collect([Carbon::parse('2025-06-30 19:00:00')]), Carbon::parse('2025-06-30'), 2))->toBe([]);
+});
+
 it('checks timeslots is fully booked when no dining tables to accommodate guest', function(): void {
     /** @var Location $location */
     $location = Location::factory()->create();
