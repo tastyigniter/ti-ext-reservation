@@ -228,3 +228,37 @@ it('sizes round and large tables like the admin floor planner', function(): void
         // Seven seats use the same three-seat top row as eight
         ->and($tables[$odd->getKey()]['width'])->toBe($tables[$long->getKey()]['width']);
 });
+
+it('lays out tables without a saved position in a grid where none overlap', function(): void {
+    [$location, $diningArea] = createTableSelectionLocation();
+    $attributes = ['dining_area_id' => $diningArea->getKey(), 'is_enabled' => true, 'is_selectable' => true, 'min_capacity' => 1, 'seat_layout' => null];
+    foreach (range(1, 12) as $number) {
+        DiningTable::factory()->create($attributes + [
+            'shape' => $number % 3 === 0 ? 'round' : 'rectangle',
+            'max_capacity' => $number % 2 === 0 ? 8 : 4,
+        ]);
+    }
+
+    $floorPlan = (new TableSelection($location))->floorPlanFor($this->dateTime, 2);
+    $boxes = collect($floorPlan['areas'][0]['tables'])
+        ->map(fn(array $table): array => [
+            'left' => $table['x'] + $table['offsetX'],
+            'top' => $table['y'] + $table['offsetY'],
+            'right' => $table['x'] + $table['offsetX'] + $table['width'],
+            'bottom' => $table['y'] + $table['offsetY'] + $table['height'],
+        ])
+        ->values();
+
+    $overlaps = 0;
+    foreach ($boxes as $i => $a) {
+        foreach ($boxes->slice($i + 1) as $b) {
+            if ($a['left'] < $b['right'] && $b['left'] < $a['right'] && $a['top'] < $b['bottom'] && $b['top'] < $a['bottom']) {
+                $overlaps++;
+            }
+        }
+    }
+
+    expect($boxes)->toHaveCount(14)
+        ->and($overlaps)->toBe(0)
+        ->and($boxes->max('right'))->toBeLessThanOrEqual(TableSelection::CANVAS_WIDTH);
+});
