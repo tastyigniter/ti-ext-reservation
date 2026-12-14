@@ -14,6 +14,12 @@ use Igniter\System\Actions\ModelAction;
  */
 class LocationAction extends ModelAction
 {
+    /** The location's "Offer Reservations" switch, on unless it was switched off */
+    public function isReservationEnabled(): bool
+    {
+        return (bool)$this->model->getSettings('booking.is_enabled', 1);
+    }
+
     public function getReservationInterval(): int
     {
         return (int)$this->model->getSettings('booking.time_interval', 0);
