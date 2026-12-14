@@ -41,7 +41,7 @@ function reminderPresetConditions(int $ruleId): array
         ->where('automation_rule_id', $ruleId)
         ->orderBy('priority')
         ->pluck('options')
-        ->map(fn($options) => json_decode((string)$options, true)[0])
+        ->map(fn($options): mixed => json_decode((string)$options, true)[0])
         ->all();
 }
 

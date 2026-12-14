@@ -43,7 +43,7 @@ class BookingSettingsRequest extends FormRequest
             'table_hold_minutes' => ['nullable', 'integer', 'min:1', 'max:60'],
             'min_guest_count' => ['nullable', 'integer', 'min:0', 'max:999'],
             'max_guest_count' => ['nullable', 'integer', 'min:0', 'max:999',
-                Rule::when(fn($input) => filled($input->min_guest_count), ['gte:min_guest_count']),
+                Rule::when(fn($input): bool => filled($input->min_guest_count), ['gte:min_guest_count']),
             ],
             'min_advance_time' => ['nullable', 'integer', 'min:0', 'max:999'],
             'max_advance_time' => ['nullable', 'integer', 'min:0', 'max:999'],
