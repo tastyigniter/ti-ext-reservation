@@ -656,8 +656,9 @@ class Reservation extends Model
         $data['status_comment'] = $statusHistory?->comment;
 
         $controller = MainController::getController();
-        $data['reservation_view_url'] = $controller->pageUrl('account.reservations', [
-            'reservationId' => $model->reservation_id,
+        // The reservation's own page by hash, as order mails link theirs: it works for guests as well
+        $data['reservation_view_url'] = $controller->pageUrl('account/reservation', [
+            'hash' => $model->hash,
         ]);
 
         return $data;
