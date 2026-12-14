@@ -223,6 +223,7 @@ $config['form']['tabs'] = [
             'relationFrom' => 'tables',
             'nameFrom' => 'summary',
             'span' => 'left',
+            'permissions' => ['Admin.AssignReservationTables'],
         ],
         'guest_num' => [
             'label' => 'lang:igniter.reservation::default.label_guest',

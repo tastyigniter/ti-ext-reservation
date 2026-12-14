@@ -10,6 +10,8 @@ use Igniter\Local\Models\Location;
 use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\Reservation;
 use Igniter\System\Mail\AnonymousTemplateMailable;
+use Igniter\User\Models\User;
+use Igniter\User\Models\UserRole;
 use Illuminate\Support\Facades\Mail;
 
 it('loads reservations page', function(): void {
@@ -174,6 +176,23 @@ it('sends the confirmation when creating a reservation with notify on', function
 })->with([
     'notify on' => [true],
     'notify off' => [false],
+]);
+
+it('offers the tables field only with the assign tables permission', function(array $permissions, bool $offered): void {
+    $reservation = Reservation::factory()->create();
+    $role = UserRole::factory()->create(['permissions' => $permissions]);
+    $user = User::factory()->create(['user_role_id' => $role->getKey(), 'super_user' => false, 'sale_permission' => 1]);
+
+    $response = $this->actingAs($user, 'igniter-admin')
+        ->get(route('igniter.reservation.reservations', ['slug' => 'edit/'.$reservation->getKey()]))
+        ->assertOk();
+
+    $offered
+        ? $response->assertSee('Reservation[tables]', false)
+        : $response->assertDontSee('Reservation[tables]', false);
+})->with([
+    'without' => [['Admin.Reservations' => 1], false],
+    'with' => [['Admin.Reservations' => 1, 'Admin.AssignReservationTables' => 1], true],
 ]);
 
 it('updates reservation', function(): void {
