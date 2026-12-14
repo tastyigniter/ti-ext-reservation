@@ -6,6 +6,7 @@ namespace Igniter\Reservation\Tests\FormWidgets;
 
 use Igniter\Admin\Classes\AdminController;
 use Igniter\Admin\Classes\FormField;
+use Igniter\Flame\Support\Facades\File;
 use Igniter\Reservation\FormWidgets\FloorPlanner;
 use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\DiningAreaItem;
@@ -42,11 +43,21 @@ it('prepares vars', function(): void {
 });
 
 it('loads assets correctly', function(): void {
-    Assets::shouldReceive('addJs')->with('https://unpkg.com/konva@8.3.12/konva.min.js', 'konva-js')->once();
+    // The extension's own copy of Konva, resolved to its path in the extension
+    Assets::shouldReceive('addJs')->with(Mockery::on(fn(string $path): bool => str_ends_with($path, 'ti-ext-reservation/resources/js/vendor/konva.min.js')), 'konva-js')->once();
     Assets::shouldReceive('addCss')->with('css/floorplanner.css', 'floorplanner-css')->once();
     Assets::shouldReceive('addJs')->with('js/floorplanner.js', 'floorplanner-js')->once();
 
     $this->floorPlanner->loadAssets();
+});
+
+it('ships the Konva library with the extension instead of loading it from a CDN', function(): void {
+    $konva = File::symbolizePath('igniter.reservation::/js/vendor/konva.min.js');
+
+    expect(File::exists($konva))->toBeTrue()
+        ->and(File::get($konva))->toContain('Konva JavaScript Framework v8.3.12')
+        ->and(File::get(__DIR__.'/../../src/FormWidgets/FloorPlanner.php'))->not->toContain('unpkg.com')
+        ->and(File::get(__DIR__.'/../../src/Http/Controllers/Reservations.php'))->not->toContain('unpkg.com');
 });
 
 it('saves state and updates model and tables', function(): void {

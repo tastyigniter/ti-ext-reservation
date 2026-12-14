@@ -117,7 +117,7 @@ class Reservations extends AdminController
     {
         $this->defaultView = 'floor_plan';
 
-        $this->addJs('https://unpkg.com/konva@8.3.12/konva.min.js', 'konva-js');
+        $this->addJs('igniter.reservation::/js/vendor/konva.min.js', 'konva-js');
         $this->addCss('igniter.reservation::/css/floorplanner.css', 'floorplanner-css');
         $this->addJs('igniter.reservation::/js/floorplanner.js', 'floorplanner-js');
 

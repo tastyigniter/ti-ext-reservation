@@ -106,7 +106,7 @@ class FloorPlanner extends BaseFormWidget
     #[Override]
     public function loadAssets(): void
     {
-        $this->addJs('https://unpkg.com/konva@8.3.12/konva.min.js', 'konva-js');
+        $this->addJs('igniter.reservation::/js/vendor/konva.min.js', 'konva-js');
         $this->addCss('css/floorplanner.css', 'floorplanner-css');
         $this->addJs('js/floorplanner.js', 'floorplanner-js');
     }
