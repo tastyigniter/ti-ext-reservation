@@ -57,8 +57,10 @@ class ReservationScope extends Scope
 
     public function addWhereHasDiningArea()
     {
-        return fn(Builder|Reservation $builder, $diningAreaId) => $builder->whereHas('tables', function($q) use ($diningAreaId): void {
-            $q->where('dining_tables.dining_area_id', $diningAreaId);
-        })->orDoesntHave('tables');
+        return fn(Builder|Reservation $builder, $diningAreaId) => $builder->where(function($query) use ($diningAreaId): void {
+            $query->whereHas('tables', function($q) use ($diningAreaId): void {
+                $q->where('dining_tables.dining_area_id', $diningAreaId);
+            })->orDoesntHave('tables');
+        });
     }
 }

@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Igniter\Reservation\Tests\Models\Scopes;
 
 use Igniter\Flame\Database\Builder;
+use Igniter\Local\Models\Location;
+use Igniter\Reservation\Models\DiningArea;
+use Igniter\Reservation\Models\DiningTable;
+use Igniter\Reservation\Models\Reservation;
 use Igniter\Reservation\Models\Scopes\ReservationScope;
 use Mockery;
 
@@ -85,24 +89,28 @@ it('applies where not between stay time', function(): void {
     $whereNotBetweenStayTime($this->builder, '2023-10-10 12:00:00');
 });
 
-it('applies where has dining area', function(): void {
-    $this->builder->shouldReceive('whereHas')
-        ->with('tables', Mockery::on(function($callback): true {
-            $query = Mockery::mock(Builder::class);
-            $query->shouldReceive('where')
-                ->with('dining_tables.dining_area_id', 1)
-                ->once();
-            $callback($query);
+it('keeps other filters applied when filtering by dining area', function(): void {
+    $location = Location::factory()->create();
+    $diningArea = DiningArea::factory()->create(['location_id' => $location->getKey()]);
+    $otherArea = DiningArea::factory()->create(['location_id' => $location->getKey()]);
+    $table = DiningTable::factory()->create(['dining_area_id' => $diningArea->getKey()]);
+    $otherTable = DiningTable::factory()->create(['dining_area_id' => $otherArea->getKey()]);
+    $make = fn(string $date, array $tables) => Reservation::factory()->create([
+        'location_id' => $location->getKey(),
+        'reserve_date' => $date,
+        'tables' => $tables,
+    ]);
 
-            return true;
-        }))
-        ->once()
-        ->andReturnSelf();
-    $this->builder->shouldReceive('orDoesntHave')
-        ->with('tables')
-        ->once()
-        ->andReturnSelf();
+    $inArea = $make('2025-06-30', [$table]);
+    $noTable = $make('2025-06-30', []);
+    $otherAreaOnDate = $make('2025-06-30', [$otherTable]);
+    $inAreaOtherDate = $make('2025-07-15', [$table]);
+    $noTableOtherDate = $make('2025-07-15', []);
 
-    $whereHasDiningArea = $this->scope->addWhereHasDiningArea();
-    $whereHasDiningArea($this->builder, 1);
+    $ids = Reservation::query()
+        ->where('reserve_date', '2025-06-30')
+        ->whereHasDiningArea($diningArea->getKey())
+        ->pluck('reservation_id');
+
+    expect($ids->all())->toEqualCanonicalizing([$inArea->getKey(), $noTable->getKey()]);
 });

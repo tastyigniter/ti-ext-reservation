@@ -11,6 +11,7 @@ use DateTimeInterface;
 use Deprecated;
 use Exception;
 use Igniter\Admin\Models\Status;
+use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Local\Classes\WorkingSchedule;
 use Igniter\Local\Models\Location;
 use Igniter\Reservation\Exceptions\TableNotAvailableException;
@@ -77,8 +78,9 @@ class BookingManager
      */
     public function makeTimeSlots(Carbon $date, $interval = null, $lead = null)
     {
-        if ($this->location === null) {
-            return [];
+        // A location that does not take reservations offers no times
+        if ($this->location === null || !$this->location->isReservationEnabled()) {
+            return collect();
         }
 
         $interval ??= $this->location->getReservationInterval();
@@ -114,6 +116,10 @@ class BookingManager
      */
     public function saveReservation($reservation, $data)
     {
+        throw_unless($this->location?->isReservationEnabled(), new ApplicationException(
+            lang('igniter.reservation::default.alert_reservation_disabled'),
+        ));
+
         Event::dispatch('igniter.reservation.beforeSaveReservation', [$reservation, $data]);
 
         $reservation->guest_num = (int)array_get($data, 'guest', 1);

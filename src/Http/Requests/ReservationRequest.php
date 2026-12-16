@@ -22,6 +22,7 @@ class ReservationRequest extends FormRequest
             'reserve_time' => lang('igniter.reservation::default.label_reservation_time'),
             'guest_num' => lang('igniter.reservation::default.label_guest'),
             'comment' => lang('igniter.reservation::default.column_comment'),
+            'notify' => lang('igniter.reservation::default.label_send_confirmation'),
         ];
     }
 
@@ -40,6 +41,7 @@ class ReservationRequest extends FormRequest
             'duration' => ['nullable', 'integer', 'min:0'],
             'tables' => ['nullable', 'array'],
             'comment' => ['nullable', 'string'],
+            'notify' => ['sometimes', 'boolean'],
         ];
     }
 }

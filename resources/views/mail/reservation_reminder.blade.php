@@ -1,5 +1,7 @@
 subject = "Reminder For Your Reservation - {{ $reservation_number }}"
 ==
+Hi {{ $first_name }} {{ $last_name }},
+
 Reservation Reminder!
 
 This is a reminder for your upcoming reservation {{ $reservation_number }} at {{ $location_name }} with the following status: {{ $status_name }}.

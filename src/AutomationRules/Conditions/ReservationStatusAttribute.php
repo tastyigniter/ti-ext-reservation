@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Reservation\AutomationRules\Conditions;
 
 use Igniter\Admin\Models\Status;
+use Igniter\Admin\Models\StatusHistory;
 use Igniter\Automation\AutomationException;
 use Igniter\Automation\Classes\BaseModelAttributesCondition;
 use Override;
@@ -56,6 +57,14 @@ class ReservationStatusAttribute extends BaseModelAttributesCondition
         ];
     }
 
+    /**
+     * The reservation status events pass the status history entry, which stores the switch as "notify".
+     */
+    public function getNotifyCustomerAttribute($value, $model): bool
+    {
+        return (bool)($model instanceof StatusHistory ? $model->notify : $value);
+    }
+
     public function getStatusIdOptions(): array
     {
         return Status::getDropdownOptionsForReservation()->all();
@@ -69,7 +78,7 @@ class ReservationStatusAttribute extends BaseModelAttributesCondition
     public function isTrue(&$params): bool
     {
         $status = array_get($params, 'status');
-        if (!$status instanceof Status) {
+        if (!$status instanceof Status && !$status instanceof StatusHistory) {
             throw new AutomationException('Error evaluating the status attribute condition: the status object is not found in the condition parameters.');
         }
 

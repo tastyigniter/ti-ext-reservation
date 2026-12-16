@@ -32,7 +32,7 @@ it('validates rules correctly', function(): void {
         ->and($rules['stay_time'])->toBe(['min:5', 'integer'])
         ->and($rules['auto_allocate_table'])->toBe(['integer'])
         ->and($rules['min_guest_count'])->toBe(['nullable', 'integer', 'min:0', 'max:999'])
-        ->and($rules['max_guest_count'])->toBe(['nullable', 'integer', 'min:0', 'max:999'])
+        ->and(array_slice($rules['max_guest_count'], 0, 4))->toBe(['nullable', 'integer', 'min:0', 'max:999'])
         ->and($rules['min_advance_time'])->toBe(['nullable', 'integer', 'min:0', 'max:999'])
         ->and($rules['max_advance_time'])->toBe(['nullable', 'integer', 'min:0', 'max:999'])
         ->and($rules['cancellation_timeout'])->toBe(['nullable', 'integer', 'min:0', 'max:999']);
@@ -46,3 +46,15 @@ it('validates table selection settings', function(): void {
         ->and($request->attributes()['allow_table_selection'])->toBe(lang('igniter.reservation::default.label_allow_table_selection'))
         ->and($request->attributes()['table_hold_minutes'])->toBe(lang('igniter.reservation::default.label_table_hold_minutes'));
 });
+
+it('refuses a maximum guest count below the minimum', function(?int $min, ?int $max, bool $fails): void {
+    $validator = validator(['min_guest_count' => $min, 'max_guest_count' => $max], (new BookingSettingsRequest)->rules());
+
+    expect($validator->errors()->has('max_guest_count'))->toBe($fails);
+})->with([
+    'below the minimum' => [2, 0, true],
+    'equal to the minimum' => [2, 2, false],
+    'above the minimum' => [2, 20, false],
+    'no minimum' => [null, 20, false],
+    'no maximum' => [2, null, false],
+]);

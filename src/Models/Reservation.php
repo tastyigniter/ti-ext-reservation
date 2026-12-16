@@ -416,11 +416,12 @@ class Reservation extends Model
         ?string $holdToken = null,
     ): array {
         // Get all available tables for the location
-        $totalAvailableTables = DiningTable::query()
+        $availableTableIds = DiningTable::query()
             ->whereIsAvailableAt($locationId)
             ->whereIsReservable()
             ->when($noOfGuest, fn($query) => $query->whereCanAccommodate($noOfGuest))
-            ->count('dining_tables.id');
+            ->pluck('dining_tables.id');
+        $totalAvailableTables = $availableTableIds->count();
 
         if ($totalAvailableTables === 0) {
             return $dateTimes;
@@ -462,7 +463,7 @@ class Reservation extends Model
 
         // Find timeslots where all available tables are booked
         return collect($dateTimes)
-            ->filter(function($dateTime) use ($bookedTables, $heldTables, $totalAvailableTables): bool {
+            ->filter(function($dateTime) use ($bookedTables, $heldTables, $availableTableIds, $totalAvailableTables): bool {
                 $dateTime = make_carbon($dateTime);
 
                 $bookedIds = $bookedTables
@@ -475,7 +476,9 @@ class Reservation extends Model
                         && $dateTime->lt($hold->end_at))
                     ->pluck('dining_table_id');
 
-                return $bookedIds->merge($heldIds)->unique()->count() >= $totalAvailableTables;
+                // Only the tables counted above can make the slot full: a booked table that is
+                // not one of them (such as a table within a combination) leaves those free
+                return $bookedIds->merge($heldIds)->unique()->intersect($availableTableIds)->count() >= $totalAvailableTables;
             })->all();
     }
 
@@ -656,8 +659,9 @@ class Reservation extends Model
         $data['status_comment'] = $statusHistory?->comment;
 
         $controller = MainController::getController();
-        $data['reservation_view_url'] = $controller->pageUrl('account.reservations', [
-            'reservationId' => $model->reservation_id,
+        // The reservation's own page by hash, as order mails link theirs: it works for guests as well
+        $data['reservation_view_url'] = $controller->pageUrl('account/reservation', [
+            'hash' => $model->hash,
         ]);
 
         return $data;

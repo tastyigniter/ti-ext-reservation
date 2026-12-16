@@ -29,3 +29,9 @@ parameters:
 			identifier: method.notFound
 			count: 1
 			path: src/Models/Scopes/DiningTableScope.php
+
+		-
+			message: '#^Relation ''tables'' is not found in Igniter\\Reservation\\Models\\Reservation model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: src/Models/Scopes/ReservationScope.php

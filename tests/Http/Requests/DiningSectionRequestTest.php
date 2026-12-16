@@ -22,7 +22,7 @@ it('validates rules correctly for dining section', function(): void {
     expect($rules['location_id'])->toBe(['required', 'integer'])
         ->and($rules['name'])->toBe(['required', 'string'])
         ->and($rules['priority'])->toBe(['required', 'integer'])
-        ->and($rules['description'])->toBe(['string'])
-        ->and($rules['is_enabled'])->toBe(['is_enabled', 'boolean'])
+        ->and($rules['description'])->toBe(['nullable', 'string'])
+        ->and($rules['is_enabled'])->toBe(['boolean'])
         ->and($rules['color'])->toBe(['nullable', 'string']);
 });

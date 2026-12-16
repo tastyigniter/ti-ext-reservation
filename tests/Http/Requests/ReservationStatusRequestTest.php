@@ -23,5 +23,11 @@ it('validates rules correctly for reservation status', function(): void {
         ->and($rules['comment'])->toBe(['string', 'max:1500'])
         ->and($rules['notify'])->toBe(['sometimes', 'required', 'boolean'])
         ->and($rules['assignee_group_id'])->toBe(['sometimes', 'required', 'integer', 'exists:admin_user_groups,user_group_id'])
-        ->and($rules['assignee_id'])->toBe(['integer', 'exists:admin_users,user_id']);
+        ->and($rules['assignee_id'])->toBe(['nullable', 'integer', 'exists:admin_users,user_id']);
+});
+
+it('allows assigning a group without a member', function(): void {
+    $validator = validator(['assignee_id' => null], (new ReservationStatusRequest)->rules());
+
+    expect($validator->errors()->has('assignee_id'))->toBeFalse();
 });

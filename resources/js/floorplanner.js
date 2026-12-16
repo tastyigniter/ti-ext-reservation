@@ -132,23 +132,30 @@
 
     FloorPlanner.prototype.createTables = function () {
         var self = this,
-            count = 1
+            diningTables = this.options.diningTables,
+            cellSize
 
-        for (var i = 0; i < this.options.diningTables.length; i++) {
-            var diningTable = this.options.diningTables[i],
+        // Size every table first, so tables without a saved position get a grid cell big enough for any of them
+        for (var j = 0; j < diningTables.length; j++) {
+            if (diningTables[j].shape === 'round') {
+                this.applyRoundLayout(diningTables[j])
+            } else {
+                this.applyRectLayout(diningTables[j])
+            }
+        }
+
+        cellSize = this.defaultCellSize(diningTables)
+
+        for (var i = 0; i < diningTables.length; i++) {
+            var diningTable = diningTables[i],
+                position = diningTable.seatLayout || this.defaultTablePosition(diningTable, i, cellSize),
                 group = new Konva.Group({
                     id: 'group-' + diningTable.id,
-                    x: diningTable.seatLayout ? diningTable.seatLayout.x : this.options.seatWidth * count,
-                    y: diningTable.seatLayout ? diningTable.seatLayout.y : this.options.seatWidth * count,
+                    x: position.x,
+                    y: position.y,
                     rotation: diningTable.seatLayout ? diningTable.seatLayout.rotation : 0,
                     draggable: !this.options.previewMode,
                 })
-
-            if (diningTable.shape === 'round') {
-                this.applyRoundLayout(diningTable)
-            } else {
-                this.applyRectLayout(diningTable)
-            }
 
             this.createTable(diningTable, group)
             this.createTableInfo(diningTable, group)
@@ -165,7 +172,34 @@
                 })
 
             this.layer.add(group)
-            ++count
+        }
+    }
+
+    // TableSelection::defaultCellSize() in PHP mirrors this, so the customer floor plan matches
+    FloorPlanner.prototype.defaultCellSize = function (diningTables) {
+        var largest = this.options.seatWidth
+
+        for (var i = 0; i < diningTables.length; i++) {
+            var shape = diningTables[i].shapeLayout,
+                size = diningTables[i].shape === 'round' ? shape.width : Math.max(shape.width, shape.height)
+
+            largest = i === 0 ? size : Math.max(largest, size)
+        }
+
+        return largest + (this.options.seatWidth * 2)
+    }
+
+    // The table's shape starts at the top left of its cell; cells fill rows across the canvas width
+    FloorPlanner.prototype.defaultTablePosition = function (diningTable, index, cellSize) {
+        var margin = this.options.seatWidth,
+            columns = Math.max(1, Math.floor((this.options.canvasWidth - margin) / cellSize)),
+            shapeOffset = diningTable.shape === 'round'
+                ? this.options.tableLayoutPadding - diningTable.shapeLayout.radius
+                : this.options.tableLayoutPadding
+
+        return {
+            x: margin + ((index % columns) * cellSize) - shapeOffset,
+            y: margin + (Math.floor(index / columns) * cellSize) - shapeOffset,
         }
     }
 

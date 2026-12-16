@@ -11,7 +11,9 @@ use Igniter\Admin\Models\Status;
 use Igniter\Flame\Database\Traits\Purgeable;
 use Igniter\Local\Models\Concerns\Locationable;
 use Igniter\Local\Models\Location;
+use Igniter\Main\Classes\MainController;
 use Igniter\Reservation\Events\ReservationCanceledEvent;
+use Igniter\Reservation\Models\Concerns\LocationAction;
 use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\DiningSection;
 use Igniter\Reservation\Models\DiningTable;
@@ -99,6 +101,17 @@ it('sets location stay time as default duration when null', function(): void {
     $reservation->duration = null;
 
     expect($reservation->duration)->toBe(120);
+});
+
+it('sets the default stay time as duration when the location has none', function(): void {
+    $location = Location::factory()->create();
+    $reservation = Reservation::factory()->create([
+        'location_id' => $location->getKey(),
+    ]);
+
+    $reservation->duration = null;
+
+    expect($reservation->duration)->toBe(LocationAction::DEFAULT_STAY_TIME);
 });
 
 it('returns correct occasion attribute', function(): void {
@@ -437,7 +450,9 @@ it('returns correct mail data for reservation', function(): void {
         ->and($data['reservation_comment'])->toBe($reservation->comment)
         ->and($data['location_name'])->toBe($location->location_name)
         ->and($data['location_email'])->toBe($location->location_email)
-        ->and($data['location_telephone'])->toBe($location->location_telephone);
+        ->and($data['location_telephone'])->toBe($location->location_telephone)
+        ->and($data['reservation_view_url'])->toBe(MainController::getController()->pageUrl('account/reservation', ['hash' => $reservation->hash]))
+        ->and($data['reservation_view_url'])->not->toBe(MainController::getController()->pageUrl('account.reservations'));
 });
 
 it('applies filters to query builder', function(): void {

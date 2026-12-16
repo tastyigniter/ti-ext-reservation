@@ -29,6 +29,14 @@ it('returns correct reservation stay time', function(): void {
     expect((new LocationAction($location))->getReservationStayTime())->toBe(90);
 });
 
+it('uses the default stay time while none is set', function(): void {
+    $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('getSettings')->with('booking.stay_time', 0)->andReturn(0);
+
+    expect((new LocationAction($location))->getReservationStayTime())->toBe(LocationAction::DEFAULT_STAY_TIME)
+        ->and((new LocationAction($location))->getReservationLeadTime())->toBe(0);
+});
+
 it('returns correct minimum reservation guest count', function(): void {
     $location = Mockery::mock(Location::class)->makePartial();
     $location->shouldReceive('getSettings')->with('booking.min_guest_count', 2)->andReturn(4);

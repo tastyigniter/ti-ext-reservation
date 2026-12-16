@@ -34,6 +34,8 @@ class TableSelection
 
     public const int TABLE_LAYOUT_PADDING = 10;
 
+    public const int CANVAS_WIDTH = 1200;
+
     public const int CANVAS_HEIGHT = 600;
 
     public function __construct(protected Location|LocationAction $location) {}
@@ -125,11 +127,12 @@ class TableSelection
             ->orderBy('name')
             ->get()
             ->map(function(DiningArea $area) use ($availableIds, $guests, $attributesByTable): ?array {
-                // Keep the admin planner's index so tables without a saved position land in the same default spot
+                // Keep the admin planner's index and grid so tables without a saved position land in the same default spot
+                $cellSize = $this->defaultCellSize($area->available_tables->all());
                 $tables = $area->available_tables
                     ->values()
                     ->map(fn(DiningTable $table, int $index): ?array => $table->is_selectable && $table->is_enabled
-                        ? $this->tableToArray($table, $guests, isset($availableIds[$table->id]), $index, $attributesByTable[$table->id] ?? [])
+                        ? $this->tableToArray($table, $guests, isset($availableIds[$table->id]), $index, $attributesByTable[$table->id] ?? [], $cellSize)
                         : null)
                     ->filter()
                     ->values()
@@ -232,10 +235,11 @@ class TableSelection
             ->all();
     }
 
-    protected function tableToArray(DiningTable $table, int $guests, bool $available, int $index = 0, array $attributes = []): array
+    protected function tableToArray(DiningTable $table, int $guests, bool $available, int $index = 0, array $attributes = [], ?float $cellSize = null): array
     {
         $layout = $table->seat_layout ?? [];
-        $defaultPosition = self::SEAT_WIDTH * ($index + 1);
+        $geometry = $this->tableGeometry($table);
+        $defaultPosition = $this->defaultTablePosition($geometry, $index, $cellSize ?? $this->defaultCellSize([$table]));
 
         return [
             'id' => $table->id,
@@ -246,10 +250,46 @@ class TableSelection
             'available' => $available,
             'attributes' => $attributes,
             'shape' => $table->shape === 'round' ? 'round' : 'rectangle',
-            'x' => (float)($layout['x'] ?? $defaultPosition),
-            'y' => (float)($layout['y'] ?? $defaultPosition),
+            'x' => (float)($layout['x'] ?? $defaultPosition['x']),
+            'y' => (float)($layout['y'] ?? $defaultPosition['y']),
             'rotation' => (float)($layout['rotation'] ?? 0),
-        ] + $this->tableGeometry($table);
+        ] + $geometry;
+    }
+
+    /**
+     * Same as FloorPlanner.defaultCellSize in floorplanner.js: tables without a saved position are laid
+     * out in a grid of equal square cells, big enough for the largest table and the seats around it.
+     *
+     * @param array<int, DiningTable> $tables
+     */
+    protected function defaultCellSize(array $tables): float
+    {
+        $largest = collect($tables)
+            ->map(function(DiningTable $table): float {
+                $geometry = $this->tableGeometry($table);
+
+                return (float)max($geometry['width'], $geometry['height']);
+            })
+            ->max() ?? self::SEAT_WIDTH;
+
+        return $largest + (self::SEAT_WIDTH * 2);
+    }
+
+    /**
+     * Same as FloorPlanner.defaultTablePosition in floorplanner.js: the table's shape starts at the
+     * top left of its cell, filling rows across the canvas width.
+     *
+     * @return array{x: float, y: float}
+     */
+    protected function defaultTablePosition(array $geometry, int $index, float $cellSize): array
+    {
+        $margin = self::SEAT_WIDTH;
+        $columns = max(1, (int)floor((self::CANVAS_WIDTH - $margin) / $cellSize));
+
+        return [
+            'x' => $margin + (($index % $columns) * $cellSize) - $geometry['offsetX'],
+            'y' => $margin + (intdiv($index, $columns) * $cellSize) - $geometry['offsetY'],
+        ];
     }
 
     protected function itemToArray(DiningAreaItem $item, int $index = 0): array

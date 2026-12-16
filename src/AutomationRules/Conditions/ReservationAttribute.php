@@ -116,12 +116,13 @@ class ReservationAttribute extends BaseModelAttributesCondition
             : 0;
     }
 
-    public function getHoursUntilAttribute($value, $reservation)
+    public function getHoursUntilAttribute($value, $reservation): int
     {
         $currentDateTime = now();
 
+        // Whole hours, so "is 72" matches on an hourly schedule
         return $currentDateTime->isBefore($reservation->reservation_datetime)
-            ? $currentDateTime->diffInUTCHours($reservation->reservation_datetime)
+            ? (int)floor($currentDateTime->diffInUTCHours($reservation->reservation_datetime))
             : 0;
     }
 

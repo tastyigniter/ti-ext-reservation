@@ -14,19 +14,29 @@ use Igniter\System\Actions\ModelAction;
  */
 class LocationAction extends ModelAction
 {
+    /** The location's "Offer Reservations" switch, on unless it was switched off */
+    public function isReservationEnabled(): bool
+    {
+        return (bool)$this->model->getSettings('booking.is_enabled', 1);
+    }
+
     public function getReservationInterval(): int
     {
         return (int)$this->model->getSettings('booking.time_interval', 0);
     }
 
+    /** The stay time the booking settings form starts with, used while none is set */
+    public const int DEFAULT_STAY_TIME = 45;
+
     public function getReservationLeadTime(): int
     {
-        return $this->getReservationStayTime();
+        return (int)$this->model->getSettings('booking.stay_time', 0);
     }
 
     public function getReservationStayTime(): int
     {
-        return (int)$this->model->getSettings('booking.stay_time', 0);
+        // A stay of 0 minutes would never overlap another booking, so the same table could be booked twice
+        return (int)$this->model->getSettings('booking.stay_time', 0) ?: self::DEFAULT_STAY_TIME;
     }
 
     public function getMinReservationGuestCount(): int

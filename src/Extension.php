@@ -146,19 +146,14 @@ class Extension extends BaseExtension
                     'conditions' => [
                         ReservationAttribute::class => [
                             [
-                                'attribute' => 'days_until',
+                                'attribute' => 'hours_until',
                                 'operator' => 'is',
-                                'value' => 3,
+                                'value' => 72,
                             ],
                             [
                                 'attribute' => 'status_id',
                                 'operator' => 'is',
                                 'value' => setting('confirmed_reservation_status'),
-                            ],
-                            [
-                                'attribute' => 'hours_until',
-                                'operator' => 'is',
-                                'value' => 15,
                             ],
                         ],
                     ],

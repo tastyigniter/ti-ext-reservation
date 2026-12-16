@@ -1,5 +1,7 @@
 subject = "Your Reservation Update - {{ $reservation_number }}"
 ==
+Hi {{ $first_name }} {{ $last_name }},
+
 Reservation Update!
 
 Your reservation {{ $reservation_number }} at {{ $location_name }} has been updated to the following status: {{ $status_name }}

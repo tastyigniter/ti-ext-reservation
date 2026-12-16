@@ -27,8 +27,8 @@ class DiningSectionRequest extends FormRequest
             'location_id' => ['required', 'integer'],
             'name' => ['required', 'string'],
             'priority' => ['required', 'integer'],
-            'description' => ['string'],
-            'is_enabled' => ['is_enabled', 'boolean'],
+            'description' => ['nullable', 'string'],
+            'is_enabled' => ['boolean'],
             'color' => ['nullable', 'string'],
         ];
     }

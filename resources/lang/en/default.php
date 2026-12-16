@@ -147,6 +147,7 @@ return [
 
     'alert_no_status_found' => 'No matching status found.',
     'alert_no_assignable_table' => 'No table available for the reservation.',
+    'alert_reservation_disabled' => 'Sorry, this location is not taking reservations.',
     'alert_no_selected_dining_area' => 'No dining area selected. Please select a dining area filter to view the tables.',
     'alert_table_not_available' => 'Sorry, the selected table is no longer available. Please choose another table or time.',
     'alert_no_table_available' => 'Sorry, there are no tables available for the selected time. Please choose another time.',

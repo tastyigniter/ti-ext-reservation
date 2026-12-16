@@ -7,18 +7,39 @@ namespace Igniter\Reservation\Tests\Http\Controllers;
 use Igniter\Admin\Models\Status;
 use Igniter\Local\Facades\Location as LocationFacade;
 use Igniter\Local\Models\Location;
+use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\Reservation;
+use Igniter\System\Mail\AnonymousTemplateMailable;
+use Igniter\User\Models\User;
+use Igniter\User\Models\UserRole;
+use Illuminate\Support\Facades\Mail;
 
 it('loads reservations page', function(): void {
     actingAsSuperUser()
         ->get(route('igniter.reservation.reservations'))
-        ->assertOk();
+        ->assertOk()
+        ->assertSee('<tbody id="lists-table-body">', false);
 });
 
 it('loads reservation floor plan page', function(): void {
     actingAsSuperUser()
         ->get(route('igniter.reservation.reservations', ['slug' => 'floor_plan']))
         ->assertOk();
+});
+
+it('draws the chosen dining area when the floor plan filter is submitted', function(): void {
+    $diningArea = DiningArea::factory()->create();
+
+    actingAsSuperUser()
+        ->post(route('igniter.reservation.reservations', ['slug' => 'floor_plan']), [
+            'floor_plan_filter' => ['dining_area' => $diningArea->getKey()],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'floor_plan_filter::onSubmit',
+        ])
+        ->assertOk()
+        ->assertSee('data-dining-tables', false)
+        ->assertDontSee(lang('igniter.reservation::default.alert_no_selected_dining_area'));
 });
 
 it('loads reservation calender page', function(): void {
@@ -124,6 +145,55 @@ it('creates reservation', function(): void {
         'guest_num' => 2,
     ]);
 });
+
+it('sends the confirmation when creating a reservation with notify on', function(bool $notify): void {
+    Mail::fake();
+
+    actingAsSuperUser()
+        ->post(route('igniter.reservation.reservations', ['slug' => 'create']), [
+            'Reservation' => [
+                'location_id' => 1,
+                'first_name' => 'John',
+                'last_name' => 'Doe',
+                'email' => 'john@example.com',
+                'telephone' => '1234567890',
+                'reserve_date' => '2021-01-01',
+                'reserve_time' => '12:00',
+                'guest_num' => 2,
+                'notify' => $notify ? '1' : '0',
+            ],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onSave',
+        ]);
+
+    expect(Reservation::firstWhere('email', 'john@example.com')->notify)->toBe($notify);
+
+    $sent = fn($mail): bool => $mail->getTemplateCode() === 'igniter.reservation::mail.reservation';
+    $notify
+        ? Mail::assertQueued(AnonymousTemplateMailable::class, $sent)
+        : Mail::assertNotQueued(AnonymousTemplateMailable::class, $sent);
+})->with([
+    'notify on' => [true],
+    'notify off' => [false],
+]);
+
+it('offers the tables field only with the assign tables permission', function(array $permissions, bool $offered): void {
+    $reservation = Reservation::factory()->create();
+    $role = UserRole::factory()->create(['permissions' => $permissions]);
+    $user = User::factory()->create(['user_role_id' => $role->getKey(), 'super_user' => false, 'sale_permission' => 1]);
+
+    $response = $this->actingAs($user, 'igniter-admin')
+        ->get(route('igniter.reservation.reservations', ['slug' => 'edit/'.$reservation->getKey()]))
+        ->assertOk();
+
+    $offered
+        ? $response->assertSee('Reservation[tables]', false)
+        : $response->assertDontSee('Reservation[tables]', false);
+})->with([
+    'without' => [['Admin.Reservations' => 1], false],
+    'with' => [['Admin.Reservations' => 1, 'Admin.AssignReservationTables' => 1], true],
+]);
 
 it('updates reservation', function(): void {
     $reservation = Reservation::factory()->create();

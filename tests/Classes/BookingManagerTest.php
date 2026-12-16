@@ -6,6 +6,7 @@ namespace Igniter\Reservation\Tests\Classes;
 
 use Carbon\Carbon;
 use DateTime;
+use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Local\Classes\WorkingSchedule;
 use Igniter\Local\Models\Location;
 use Igniter\Reservation\Classes\BookingManager;
@@ -23,6 +24,7 @@ use Mockery;
 it('loads reservation with associated customer and location', function(): void {
     $customer = Mockery::mock(Customer::class)->makePartial();
     $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('isReservationEnabled')->andReturnTrue()->byDefault();
     Auth::shouldReceive('customer')->andReturn($customer);
     Auth::shouldReceive('getUser')->andReturn($customer);
 
@@ -52,6 +54,7 @@ it('returns empty collection if location is not set when making time slots', fun
 it('returns time slots with default interval and lead time', function(): void {
     $this->travelTo(Carbon::now()->startOfDay());
     $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('isReservationEnabled')->andReturnTrue()->byDefault();
     $schedule = Mockery::mock(WorkingSchedule::class)->makePartial();
 
     $location->shouldReceive('getReservationInterval')->andReturn(30);
@@ -71,6 +74,7 @@ it('returns time slots with default interval and lead time', function(): void {
 it('returns time slots with custom interval and lead time', function(): void {
     $this->travelTo(Carbon::now()->startOfDay());
     $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('isReservationEnabled')->andReturnTrue()->byDefault();
     $schedule = Mockery::mock(WorkingSchedule::class)->makePartial();
 
     $location->shouldReceive('shouldIncludeReservationStartTime')->andReturn(true);
@@ -90,6 +94,7 @@ it('returns time slots with custom interval and lead time', function(): void {
 it('filters out past time slots based on lead time', function(): void {
     $this->travelTo(Carbon::now()->startOfDay());
     $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('isReservationEnabled')->andReturnTrue()->byDefault();
     $schedule = Mockery::mock(WorkingSchedule::class)->makePartial();
 
     $location->shouldReceive('getMaxReservationAdvanceTime')->andReturn(90);
@@ -113,6 +118,7 @@ it('saves reservation with provided data', function(): void {
     Event::fake();
 
     $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('isReservationEnabled')->andReturnTrue()->byDefault();
     $customer = Mockery::mock(Customer::class)->makePartial();
     $reservation = Mockery::mock(Reservation::class)->makePartial();
 
@@ -155,6 +161,7 @@ it('returns false if not fully booked on given date and time', function(): void 
 
     $dateTime = Carbon::now();
     $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('isReservationEnabled')->andReturnTrue()->byDefault();
     $location->shouldReceive('getReservationStayTime')->andReturn(60);
     $manager = new BookingManager;
     $manager->useLocation($location);
@@ -168,6 +175,7 @@ it('returns false if not fully booked on given date and time', function(): void 
 
 it('returns next bookable table for given date and time and number of guests', function(): void {
     $location = Mockery::mock(Location::class)->makePartial();
+    $location->shouldReceive('isReservationEnabled')->andReturnTrue()->byDefault();
     $manager = Mockery::mock(BookingManager::class)->makePartial();
     $reservation = Mockery::mock(Reservation::class)->makePartial();
 
@@ -258,6 +266,34 @@ it('checks timeslots is fully booked', function(): void {
         ->and($result)->not->toContain('2025-06-30 15:00:00')
         ->and($result)->not->toContain('2025-06-30 17:00:00')
         ->and($result)->not->toContain('2025-06-30 18:00:00');
+});
+
+it('leaves a timeslot open while a table is free, whatever tables within combinations are booked', function(): void {
+    /** @var Location $location */
+    $location = Location::factory()->create();
+    $diningArea = DiningArea::factory()->create(['location_id' => $location->getKey()]);
+    $freeTable = DiningTable::factory()->create(['min_capacity' => 2, 'max_capacity' => 8, 'dining_area_id' => $diningArea->getKey()]);
+    $combo = DiningTable::factory()->create(['min_capacity' => 4, 'max_capacity' => 6, 'is_combo' => 1, 'dining_area_id' => $diningArea->getKey()]);
+    $bookedTables = collect(range(1, 2))->map(fn(): DiningTable => DiningTable::factory()->create([
+        'min_capacity' => 2, 'max_capacity' => 2, 'parent_id' => $combo->getKey(), 'dining_area_id' => $diningArea->getKey(),
+    ]));
+    foreach ($bookedTables as $bookedTable) {
+        Reservation::factory()->create([
+            'reserve_date' => '2025-06-30',
+            'reserve_time' => '19:00:00',
+            'duration' => 60,
+            'guest_num' => 2,
+            'status_id' => 1,
+            'location_id' => $location->getKey(),
+            'tables' => [$bookedTable],
+        ]);
+    }
+
+    $manager = new BookingManager;
+    $manager->useLocation($location);
+
+    expect($freeTable->fresh()->parent_id)->toBeNull()
+        ->and($manager->isTimeslotsFullyBookedOn(collect([Carbon::parse('2025-06-30 19:00:00')]), Carbon::parse('2025-06-30'), 2))->toBe([]);
 });
 
 it('checks timeslots is fully booked when no dining tables to accommodate guest', function(): void {
@@ -439,3 +475,27 @@ it('does not limit guests when the guest limit is zero', function(): void {
 
     expect($manager->isGuestLimitReached(Carbon::now()->addDays(2)->setTime(19, 0), 50))->toBeFalse();
 });
+
+it('offers no times and refuses bookings while the location does not take reservations', function(): void {
+    $location = Location::factory()->create();
+    $location->settings()->create(['item' => 'booking', 'data' => ['is_enabled' => 0]]);
+    $manager = new BookingManager;
+    $manager->useLocation($location->fresh());
+
+    expect($manager->makeTimeSlots(Carbon::tomorrow()))->toBeEmpty()
+        ->and(fn() => $manager->saveReservation(new Reservation, ['sdateTime' => Carbon::tomorrow()->setTime(12, 0)->toDateTimeString()]))
+        ->toThrow(ApplicationException::class, lang('igniter.reservation::default.alert_reservation_disabled'))
+        ->and(Reservation::query()->where('location_id', $location->getKey())->exists())->toBeFalse();
+});
+
+it('takes bookings while the reservations switch is on or unset', function(?int $enabled): void {
+    $location = Location::factory()->create();
+    if ($enabled !== null) {
+        $location->settings()->create(['item' => 'booking', 'data' => ['is_enabled' => $enabled]]);
+    }
+
+    expect($location->fresh()->isReservationEnabled())->toBeTrue();
+})->with([
+    'switched on' => [1],
+    'never set' => [null],
+]);

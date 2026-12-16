@@ -44,13 +44,24 @@ it('returns model attribute correctly', function($carbonMethod, $carbonValue, $c
 })->with([
     ['subHours', 5, 'getHoursSinceAttribute', 5.0],
     ['addHours', 5, 'getHoursSinceAttribute', 0],
-    ['addHours', 5, 'getHoursUntilAttribute', 5.0],
+    ['addHours', 5, 'getHoursUntilAttribute', 5],
     ['subHours', 5, 'getHoursUntilAttribute', 0],
     ['subDays', 3, 'getDaysSinceAttribute', 3.0],
     ['addDays', 3, 'getDaysSinceAttribute', 0],
     ['addDays', 3, 'getDaysUntilAttribute', 3.0],
     ['subDays', 3, 'getDaysUntilAttribute', 0],
 ]);
+
+it('counts whole hours until the reservation', function(): void {
+    $this->travelTo(Carbon::now()->setHour(8)->setMinute(0)->setSecond(20));
+
+    $reservation = Mockery::mock(Reservation::class)->makePartial();
+    $reservation->shouldReceive('extendableGet')
+        ->with('reservation_datetime')
+        ->andReturn(now()->setSecond(0)->addHours(72)->addMinutes(15));
+
+    expect((new ReservationAttribute)->getHoursUntilAttribute(null, $reservation))->toBe(72);
+});
 
 it('returns correct history status ids', function(): void {
     $reservation = Mockery::mock(Reservation::class)->makePartial();
