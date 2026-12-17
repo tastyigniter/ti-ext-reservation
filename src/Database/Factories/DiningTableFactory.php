@@ -16,10 +16,10 @@ class DiningTableFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => $this->faker->sentence(2),
-            'min_capacity' => $this->faker->randomDigitNotNull(),
-            'max_capacity' => $this->faker->numberBetween(10, 20),
-            'priority' => $this->faker->randomDigit(),
+            'name' => fake()->sentence(2),
+            'min_capacity' => fake()->randomDigitNotNull(),
+            'max_capacity' => fake()->numberBetween(10, 20),
+            'priority' => fake()->randomDigit(),
             'is_enabled' => 1,
         ];
     }

@@ -18,8 +18,8 @@ class DiningAreaItemFactory extends Factory
     {
         return [
             'dining_area_id' => DiningArea::factory(),
-            'name' => $this->faker->randomElement(['Stage', 'Bar']),
-            'type' => $this->faker->randomElement(DiningAreaItem::TYPES),
+            'name' => fake()->randomElement(['Stage', 'Bar']),
+            'type' => fake()->randomElement(DiningAreaItem::TYPES),
             'shape' => 'rectangle',
             'width' => 160,
             'height' => 60,

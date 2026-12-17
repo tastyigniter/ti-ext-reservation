@@ -80,17 +80,6 @@ class DiningTable extends Model
 
     public $timestamps = true;
 
-    protected $casts = [
-        'min_capacity' => 'integer',
-        'max_capacity' => 'integer',
-        'extra_capacity' => 'integer',
-        'priority' => 'integer',
-        'is_combo' => 'boolean',
-        'is_enabled' => 'boolean',
-        'is_selectable' => 'boolean',
-        'seat_layout' => 'array',
-    ];
-
     /**
      * @var array Relations
      */
@@ -215,5 +204,19 @@ class DiningTable extends Model
         }
 
         return $defaults;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'min_capacity' => 'integer',
+            'max_capacity' => 'integer',
+            'extra_capacity' => 'integer',
+            'priority' => 'integer',
+            'is_combo' => 'boolean',
+            'is_enabled' => 'boolean',
+            'is_selectable' => 'boolean',
+            'seat_layout' => 'array',
+        ];
     }
 }

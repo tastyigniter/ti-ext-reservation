@@ -16,6 +16,7 @@ use Igniter\System\Models\Concerns\Switchable;
  *
  * @deprecated Use the DiningTable model instead
  */
+#[\Illuminate\Database\Eloquent\Attributes\Table(name: 'tables', key: 'table_id')]
 class Table extends Model
 {
     use HasFactory;
@@ -28,24 +29,6 @@ class Table extends Model
     public const SWITCHABLE_COLUMN = 'table_status';
 
     const SORT_ORDER = 'priority';
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'tables';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'table_id';
-
-    protected $casts = [
-        'min_capacity' => 'integer',
-        'max_capacity' => 'integer',
-        'extra_capacity' => 'integer',
-        'priority' => 'integer',
-        'is_joinable' => 'boolean',
-    ];
 
     public $relation = [
         'morphToMany' => [
@@ -68,5 +51,15 @@ class Table extends Model
             ->where('max_capacity', '>=', $noOfGuests);
     }
 
+    protected function casts(): array
+    {
+        return [
+            'min_capacity' => 'integer',
+            'max_capacity' => 'integer',
+            'extra_capacity' => 'integer',
+            'priority' => 'integer',
+            'is_joinable' => 'boolean',
+        ];
+    }
     // @codeCoverageIgnoreEnd
 }

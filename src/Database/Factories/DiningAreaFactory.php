@@ -18,7 +18,7 @@ class DiningAreaFactory extends Factory
     {
         return [
             'location_id' => Location::factory(),
-            'name' => $this->faker->sentence(2),
+            'name' => fake()->sentence(2),
         ];
     }
 }
