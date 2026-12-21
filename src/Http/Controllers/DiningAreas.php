@@ -8,6 +8,7 @@ use Igniter\Admin\Classes\AdminController;
 use Igniter\Admin\Facades\AdminMenu;
 use Igniter\Admin\Http\Actions\FormController;
 use Igniter\Admin\Http\Actions\ListController;
+use Igniter\Admin\Widgets\Form;
 use Igniter\Flame\Exception\FlashException;
 use Igniter\Local\Http\Actions\LocationAwareController;
 use Igniter\Reservation\Http\Requests\DiningAreaRequest;
@@ -16,7 +17,6 @@ use Igniter\Reservation\Models\DiningSection;
 use Igniter\Reservation\Models\DiningTable;
 use Igniter\Reservation\Models\DiningTableAttribute;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Event;
 
 /**
  * Admin Controller Class Dining Areas
@@ -79,20 +79,37 @@ class DiningAreas extends AdminController
         AdminMenu::setContext('dining_areas', 'restaurant');
     }
 
+    /** The dining area being edited in this request, whose id and location new nested records take. */
+    protected ?string $editingRecordId = null;
+
     public function edit(string $context, ?string $recordId): void
     {
-        Event::listen('admin.form.extendFields', function($form, array $fields) use ($recordId): void {
-            if (isset($fields['dining_area_id']) && !$fields['dining_area_id']->value) {
-                $fields['dining_area_id']->value = $recordId;
-            }
-
-            $formModel = $this->asExtension('FormController')->getFormModel();
-            if (($form->model instanceof DiningSection || $form->model instanceof DiningTableAttribute) && isset($fields['location_id']) && !$fields['location_id']->value) {
-                $fields['location_id']->value = $formModel->location_id;
-            }
-        });
+        $this->editingRecordId = $recordId;
 
         $this->asExtension('FormController')->edit($context, $recordId);
+    }
+
+    /**
+     * Pre-fill the dining area and location of a record made in a form on the edit page, such as a
+     * new dining table, section or table attribute. Bound to the form widget itself, so it ends with
+     * this request: a global listener would outlive it in long-running workers such as Octane and
+     * pre-fill a later request's records with this dining area.
+     */
+    public function bindDiningAreaFormFields(Form $form): void
+    {
+        if ($this->editingRecordId === null) {
+            return;
+        }
+
+        $form->bindEvent('form.extendFields', function(array $fields) use ($form): void {
+            if (isset($fields['dining_area_id']) && !$fields['dining_area_id']->value) {
+                $fields['dining_area_id']->value = $this->editingRecordId;
+            }
+
+            if (($form->model instanceof DiningSection || $form->model instanceof DiningTableAttribute) && isset($fields['location_id']) && !$fields['location_id']->value) {
+                $fields['location_id']->value = $this->asExtension('FormController')->getFormModel()->location_id;
+            }
+        });
     }
 
     public function index_onDuplicate($context): RedirectResponse
