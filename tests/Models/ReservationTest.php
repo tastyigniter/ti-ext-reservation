@@ -204,6 +204,7 @@ it('marks reservation as canceled and dispatches event', function(): void {
 
 it('finds reserved tables for a given location and datetime', function(): void {
     $location = Location::factory()->create();
+    $location->settings()->create(['item' => 'booking', 'data' => ['auto_allocate_table' => 0]]);
     $diningArea = DiningArea::factory()->create(['location_id' => $location->getKey()]);
     $table = DiningTable::factory()->for($diningArea, 'dining_area')->create();
     $reservation = Reservation::factory()->create([
