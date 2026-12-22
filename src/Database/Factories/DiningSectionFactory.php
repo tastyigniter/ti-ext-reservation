@@ -16,13 +16,13 @@ class DiningSectionFactory extends Factory
     public function definition(): array
     {
         return [
-            'location_id' => $this->faker->numberBetween(1, 10),
-            'name' => $this->faker->sentence(2),
-            'description' => $this->faker->sentence(5),
-            'priority' => $this->faker->randomDigit(),
+            'location_id' => fake()->numberBetween(1, 10),
+            'name' => fake()->sentence(2),
+            'description' => fake()->sentence(5),
+            'priority' => fake()->randomDigit(),
             'is_enabled' => 1,
-            'created_at' => $this->faker->dateTime(),
-            'updated_at' => $this->faker->dateTime(),
+            'created_at' => fake()->dateTime(),
+            'updated_at' => fake()->dateTime(),
         ];
     }
 }

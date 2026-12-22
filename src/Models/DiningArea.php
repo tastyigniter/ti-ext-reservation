@@ -53,10 +53,6 @@ class DiningArea extends Model
 
     public $timestamps = true;
 
-    protected $casts = [
-        'floor_plan' => 'array',
-    ];
-
     /**
      * @var array Relations
      */
@@ -176,5 +172,12 @@ class DiningArea extends Model
         $comboTable->fixBrokenTreeQuietly();
 
         return $comboTable;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'floor_plan' => 'array',
+        ];
     }
 }

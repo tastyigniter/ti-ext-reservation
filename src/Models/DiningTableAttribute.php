@@ -46,12 +46,6 @@ class DiningTableAttribute extends Model
 
     public $timestamps = true;
 
-    protected $casts = [
-        'location_id' => 'integer',
-        'priority' => 'integer',
-        'is_enabled' => 'boolean',
-    ];
-
     public $attributes = [
         'priority' => 0,
         'is_enabled' => true,
@@ -90,6 +84,15 @@ class DiningTableAttribute extends Model
             'id' => $this->id,
             'name' => $this->name,
             'icon' => $this->icon,
+        ];
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'location_id' => 'integer',
+            'priority' => 'integer',
+            'is_enabled' => 'boolean',
         ];
     }
 }

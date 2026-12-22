@@ -16,10 +16,10 @@ class DiningTableAttributeFactory extends Factory
     public function definition(): array
     {
         return [
-            'location_id' => $this->faker->numberBetween(1, 10),
-            'name' => $this->faker->randomElement(['Outdoor', 'Quiet', 'Step-free', 'Window', 'Booth']),
+            'location_id' => fake()->numberBetween(1, 10),
+            'name' => fake()->randomElement(['Outdoor', 'Quiet', 'Step-free', 'Window', 'Booth']),
             'icon' => null,
-            'priority' => $this->faker->randomDigit(),
+            'priority' => fake()->randomDigit(),
             'is_enabled' => true,
         ];
     }

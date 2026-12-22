@@ -91,6 +91,7 @@ it('applies where not between stay time', function(): void {
 
 it('keeps other filters applied when filtering by dining area', function(): void {
     $location = Location::factory()->create();
+    $location->settings()->create(['item' => 'booking', 'data' => ['auto_allocate_table' => 0]]);
     $diningArea = DiningArea::factory()->create(['location_id' => $location->getKey()]);
     $otherArea = DiningArea::factory()->create(['location_id' => $location->getKey()]);
     $table = DiningTable::factory()->create(['dining_area_id' => $diningArea->getKey()]);

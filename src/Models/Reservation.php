@@ -25,6 +25,8 @@ use Igniter\User\Models\Concerns\Assignable;
 use Igniter\User\Models\Concerns\HasCustomer;
 use Igniter\User\Models\Customer;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
+use Illuminate\Database\Eloquent\Attributes\DateFormat;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Collection;
 
 /**
@@ -83,6 +85,8 @@ use Illuminate\Support\Collection;
  * @mixin Builder
  * @mixin Model
  */
+#[DateFormat('Y-m-d')]
+#[Table(name: 'reservations', key: 'reservation_id')]
 class Reservation extends Model
 {
     use Assignable;
@@ -94,41 +98,11 @@ class Reservation extends Model
     use Purgeable;
     use SendsMailTemplate;
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'reservations';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'reservation_id';
-
     public $timestamps = true;
-
-    /**
-     * The storage format of the model's date columns.
-     *
-     * @var string
-     */
-    protected $dateFormat = 'Y-m-d';
 
     protected $timeFormat = 'H:i';
 
     public $guarded = ['ip_address', 'user_agent', 'hash'];
-
-    protected $casts = [
-        'location_id' => 'integer',
-        'table_id' => 'integer',
-        'guest_num' => 'integer',
-        'occasion_id' => 'integer',
-        'assignee_id' => 'integer',
-        'reserve_time' => 'time',
-        'reserve_date' => 'date',
-        'notify' => 'boolean',
-        'duration' => 'integer',
-        'processed' => 'boolean',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -665,5 +639,21 @@ class Reservation extends Model
         ]);
 
         return $data;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'location_id' => 'integer',
+            'table_id' => 'integer',
+            'guest_num' => 'integer',
+            'occasion_id' => 'integer',
+            'assignee_id' => 'integer',
+            'reserve_time' => 'time',
+            'reserve_date' => 'date',
+            'notify' => 'boolean',
+            'duration' => 'integer',
+            'processed' => 'boolean',
+        ];
     }
 }

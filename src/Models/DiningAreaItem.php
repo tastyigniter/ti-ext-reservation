@@ -40,13 +40,6 @@ class DiningAreaItem extends Model
 
     public $timestamps = true;
 
-    protected $casts = [
-        'dining_area_id' => 'integer',
-        'width' => 'integer',
-        'height' => 'integer',
-        'layout' => 'array',
-    ];
-
     public $attributes = [
         'type' => 'other',
         'shape' => 'rectangle',
@@ -77,6 +70,16 @@ class DiningAreaItem extends Model
             'width' => $this->width,
             'height' => $this->height,
             'layout' => $this->layout,
+        ];
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'dining_area_id' => 'integer',
+            'width' => 'integer',
+            'height' => 'integer',
+            'layout' => 'array',
         ];
     }
 }

@@ -10,6 +10,7 @@ use Igniter\Flame\Database\Builder;
 use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Prunable;
 
 /**
@@ -35,6 +36,7 @@ use Illuminate\Database\Eloquent\Prunable;
  * @method static BelongsTo<static>|ReservationTableHold dining_table()
  * @mixin Model
  */
+#[Unguarded]
 class ReservationTableHold extends Model
 {
     use HasFactory;
@@ -43,17 +45,6 @@ class ReservationTableHold extends Model
     public $table = 'reservation_table_holds';
 
     public $timestamps = true;
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'location_id' => 'integer',
-        'dining_table_id' => 'integer',
-        'guest_num' => 'integer',
-        'start_at' => 'datetime',
-        'end_at' => 'datetime',
-        'expires_at' => 'datetime',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -100,5 +91,17 @@ class ReservationTableHold extends Model
             ->unique()
             ->values()
             ->all();
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'location_id' => 'integer',
+            'dining_table_id' => 'integer',
+            'guest_num' => 'integer',
+            'start_at' => 'datetime',
+            'end_at' => 'datetime',
+            'expires_at' => 'datetime',
+        ];
     }
 }
