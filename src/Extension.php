@@ -72,7 +72,8 @@ class Extension extends BaseExtension
     {
         parent::register();
 
-        $this->app->singleton(BookingManager::class);
+        // Scoped: it captures the customer of the request it is made in (see TI-07).
+        $this->app->scoped(BookingManager::class);
 
         $this->registerSystemSettings();
     }
