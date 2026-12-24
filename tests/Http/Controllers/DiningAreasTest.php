@@ -8,6 +8,7 @@ use Igniter\Local\Models\Location;
 use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\DiningSection;
 use Igniter\Reservation\Models\DiningTable;
+use Illuminate\Support\Facades\Event;
 
 it('loads dining areas page', function(): void {
     actingAsSuperUser()
@@ -384,4 +385,27 @@ it('deletes dining section', function(): void {
         ]);
 
     expect(DiningSection::find($diningSection->getKey()))->toBeNull();
+});
+
+it("pre-fills a new dining section with the location of its own request's dining area", function(): void {
+    $firstArea = DiningArea::factory()->create();
+    $secondArea = DiningArea::factory()->create();
+    $listenersBefore = count(Event::getListeners('admin.form.extendFields'));
+
+    // Two requests in the same long-running worker. Octane makes a new controller for each request.
+    foreach ([$firstArea, $secondArea] as $diningArea) {
+        app('router')->getRoutes()->getByName('igniter.reservation.dining_areas')->flushController();
+
+        $response = actingAsSuperUser()
+            ->post(route('igniter.reservation.dining_areas', ['slug' => 'edit/'.$diningArea->getKey()]), [], [
+                'X-Requested-With' => 'XMLHttpRequest',
+                'X-IGNITER-REQUEST-HANDLER' => 'formDiningSections::onLoadRecord',
+            ])
+            ->assertOk();
+
+        expect(preg_match('/name="DiningArea\[recordData\]\[location_id\]"[^>]*value="(\d*)"/', (string)$response->json('result'), $matches))->toBe(1)
+            ->and($matches[1])->toBe((string)$diningArea->location_id);
+    }
+
+    expect(count(Event::getListeners('admin.form.extendFields')))->toBe($listenersBefore);
 });
