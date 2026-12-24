@@ -10,9 +10,9 @@
         }
     ],
     "require": {
-        "tastyigniter/core": "^v4.0",
-        "tastyigniter/ti-ext-automation": "^v4.0",
-        "tastyigniter/ti-ext-local": "^v4.0"
+        "tastyigniter/core": "5.x-dev as 5.0",
+        "tastyigniter/ti-ext-automation": "5.x-dev as 5.0",
+        "tastyigniter/ti-ext-local": "5.x-dev as 5.0"
     },
     "require-dev": {
         "larastan/larastan": "^3.0",
