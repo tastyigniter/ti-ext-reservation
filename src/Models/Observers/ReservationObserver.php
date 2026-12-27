@@ -20,7 +20,7 @@ class ReservationObserver
         $reservation->forceFill([
             'hash' => $reservation->generateHash(),
             'ip_address' => request()->getClientIp(),
-            'user_agent' => request()->userAgent(),
+            'user_agent' => request()->userAgent() ?? '',
         ]);
     }
 
