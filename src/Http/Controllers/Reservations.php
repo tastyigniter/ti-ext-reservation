@@ -232,12 +232,36 @@ class Reservations extends AdminController
             return;
         }
 
+        $this->prepareReserveTimeOptions($filter);
+
+        // Scopes are defined before Filter::onSubmit() stores the submitted values,
+        // so resolve the reserve time options again and redraw that scope on submit.
+        $filter->bindEvent('filter.submit', function() use ($filter): array {
+            $this->prepareReserveTimeOptions($filter);
+
+            $reserveTimeScope = $filter->getScope('reserve_time');
+            $selector = sprintf('~#%s-form .filter-scope:has(select[name="%s"])',
+                $filter->getId(), $filter->getScopeName($reserveTimeScope),
+            );
+
+            return [$selector => $filter->renderScopeElement($reserveTimeScope)];
+        }, 10);
+    }
+
+    protected function prepareReserveTimeOptions(Filter $filter): void
+    {
         $reserveDateScope = $filter->getScope('reserve_date');
         $reserveTimeScope = $filter->getScope('reserve_time');
 
         $selectedDate = $filter->getScopeValue('reserve_date', $reserveDateScope->config['default']);
 
         $reserveTimeScope->options = $this->getReserveTimeOptions($selectedDate) ?: ['No times available'];
+
+        // Time options are full datetimes, so a time picked for another date no longer applies
+        $selectedTime = $filter->getScopeValue($reserveTimeScope);
+        if ($selectedTime && !array_key_exists($selectedTime, $reserveTimeScope->options)) {
+            $filter->setScopeValue($reserveTimeScope, null);
+        }
     }
 
     protected function getReserveTimeOptions($date = null)

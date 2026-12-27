@@ -42,6 +42,44 @@ it('draws the chosen dining area when the floor plan filter is submitted', funct
         ->assertDontSee(lang('igniter.reservation::default.alert_no_selected_dining_area'));
 });
 
+it('renders reserve time options for submitted date on reservation floor plan filter submit', function(): void {
+    actingAsSuperUser()
+        ->post(route('igniter.reservation.reservations', ['slug' => 'floor_plan']), [
+            'floor_plan_filter' => ['reserve_date' => '2021-04-20'],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'floor_plan_filter::onSubmit',
+        ])
+        ->assertOk()
+        ->assertSee('filter-scope:has(select[name=\"floor_plan_filter[reserve_time]\"])', false)
+        ->assertSee('2021-04-20 18:00:00', false);
+});
+
+it('clears reserve time when date changes on reservation floor plan filter submit', function(): void {
+    $selectedTime = function(array $filter): ?string {
+        $response = actingAsSuperUser()
+            ->post(route('igniter.reservation.reservations', ['slug' => 'floor_plan']), [
+                'floor_plan_filter' => $filter,
+            ], [
+                'X-Requested-With' => 'XMLHttpRequest',
+                'X-IGNITER-REQUEST-HANDLER' => 'floor_plan_filter::onSubmit',
+            ])
+            ->assertOk()
+            ->json();
+
+        $html = collect($response)->first(fn($html, $selector): bool => str_contains($selector, '[reserve_time]'));
+        preg_match('/value="([^"]+)"\s+selected="selected"/', (string)$html, $matches);
+
+        return $matches[1] ?? null;
+    };
+
+    expect($selectedTime(['reserve_date' => '2021-04-20', 'reserve_time' => '2021-04-20 18:00:00']))->toBe('2021-04-20 18:00:00')
+        ->and($selectedTime(['reserve_date' => '2021-04-20']))->toBe('2021-04-20 18:00:00')
+        ->and($selectedTime(['reserve_date' => '2021-04-21']))->toBeNull()
+        // The stale time must not come back when returning to its date
+        ->and($selectedTime(['reserve_date' => '2021-04-20']))->toBeNull();
+});
+
 it('loads reservation calender page', function(): void {
     actingAsSuperUser()
         ->get(route('igniter.reservation.reservations', ['slug' => 'calendar']))
