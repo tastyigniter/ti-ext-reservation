@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Igniter\Reservation\Tests\Http\Controllers;
 
+use Igniter\Admin\Widgets\Form;
 use Igniter\Local\Models\Location;
+use Igniter\Reservation\Http\Controllers\DiningAreas;
 use Igniter\Reservation\Models\DiningArea;
 use Igniter\Reservation\Models\DiningSection;
 use Igniter\Reservation\Models\DiningTable;
@@ -179,6 +181,20 @@ it('attaches new dining table', function(): void {
         'shape' => 'rectangle',
         'is_enabled' => 0,
     ])->exists())->toBeTrue();
+});
+
+it('fills in the dining area for a table that has none', function(): void {
+    $diningArea = DiningArea::factory()->create();
+    $controller = resolve(DiningAreas::class);
+    $controller->edit('edit', (string)$diningArea->getKey());
+
+    $form = new Form($controller, [
+        'model' => new DiningTable,
+        'fields' => ['dining_area_id' => ['type' => 'hidden']],
+    ]);
+    $form->bindToController();
+
+    expect($form->getField('dining_area_id')->value)->toEqual($diningArea->getKey());
 });
 
 it('updates dining table', function(): void {
