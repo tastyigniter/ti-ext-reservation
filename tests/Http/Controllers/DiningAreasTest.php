@@ -183,7 +183,7 @@ it('attaches new dining table', function(): void {
 
 it('updates dining table', function(): void {
     $diningArea = DiningArea::factory()->create();
-    $diningTable = DiningTable::factory()->create();
+    $diningTable = DiningTable::factory()->create(['dining_area_id' => $diningArea->getKey()]);
 
     actingAsSuperUser()
         ->post(route('igniter.reservation.dining_areas', ['slug' => 'edit/'.$diningArea->getKey()]), [
@@ -229,7 +229,7 @@ it('updates dining table', function(): void {
 
 it('deletes dining table', function(): void {
     $diningArea = DiningArea::factory()->create();
-    $diningTable = DiningTable::factory()->create();
+    $diningTable = DiningTable::factory()->create(['dining_area_id' => $diningArea->getKey()]);
 
     actingAsSuperUser()
         ->post(route('igniter.reservation.dining_areas', ['slug' => 'edit/'.$diningArea->getKey()]), [
@@ -384,4 +384,23 @@ it('deletes dining section', function(): void {
         ]);
 
     expect(DiningSection::find($diningSection->getKey()))->toBeNull();
+});
+
+it('escapes table names in the dining area form', function(): void {
+    $table = new DiningTable(['name' => '<img src=x onerror=y>', 'priority' => 0]);
+
+    expect(view('igniter.reservation::_partials.diningareas.form.dining_table_info', ['item' => $table])->render())
+        ->toContain('&lt;img src=x onerror=y&gt;')
+        ->not->toContain('<img');
+});
+
+it('escapes titles in the table summary', function(): void {
+    $item = new DiningTable;
+    $item->forceFill(['title' => '<img src=x onerror=y>', 'type' => 'round']);
+    $item->setRelation('parent', (new DiningTable)->forceFill(['title' => '<img src=z onerror=y>']));
+
+    expect(view('igniter.reservation::_partials.diningareas.form.table_info_summary', ['item' => $item])->render())
+        ->toContain('&lt;img src=x onerror=y&gt;')
+        ->toContain('&lt;img src=z onerror=y&gt;')
+        ->not->toContain('<img');
 });
