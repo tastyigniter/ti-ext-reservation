@@ -90,3 +90,11 @@ it('does not assign table if auto allocate is disabled', function(): void {
 
     (new ReservationObserver)->saved($reservation);
 });
+
+it('saves a reservation when the user agent is missing', function(): void {
+    request()->headers->remove('User-Agent');
+
+    $reservation = Reservation::factory()->create();
+
+    expect($reservation->fresh()->user_agent)->toBe('');
+});
