@@ -38,9 +38,9 @@ it('returns model attribute correctly', function($carbonMethod, $carbonValue, $c
     $reservation = Mockery::mock(Reservation::class)->makePartial();
     $reservation->shouldReceive('extendableGet')
         ->with('reservation_datetime')
-        ->andReturn(now()->$carbonMethod($carbonValue));
+        ->andReturn(now()->{$carbonMethod}($carbonValue));
 
-    expect((new ReservationAttribute)->$conditionMethod(null, $reservation))->toBe($expected);
+    expect((new ReservationAttribute)->{$conditionMethod}(null, $reservation))->toBe($expected);
 })->with([
     ['subHours', 5, 'getHoursSinceAttribute', 5.0],
     ['addHours', 5, 'getHoursSinceAttribute', 0],
