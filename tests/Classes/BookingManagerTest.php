@@ -470,6 +470,34 @@ it('counts held tables as booked when listing fully booked timeslots', function(
         ->toBe([]);
 });
 
+it('lists timeslots over the guest limit as fully booked while tables are free', function(): void {
+    [$manager, $location] = makeTableSelectionManager(['limit_guests' => 1, 'limit_guests_count' => 4]);
+    DiningTable::factory()->count(3)->create([
+        'dining_area_id' => DiningArea::query()->where('location_id', $location->getKey())->value('id'),
+        'min_capacity' => 1,
+        'max_capacity' => 10,
+        'is_enabled' => true,
+    ]);
+    $dateTime = Carbon::now()->addDays(2)->setTime(19, 0);
+    $day = $dateTime->copy()->startOfDay();
+    $slots = collect([$dateTime->copy()->subHour(), $dateTime->copy(), $dateTime->copy()->addHour()]);
+    $booking = ['location_id' => $location->getKey(), 'reserve_date' => $day->toDateString(), 'guest_num' => 2, 'duration' => 60];
+    Reservation::factory()->create($booking + ['reserve_time' => '19:00:00', 'status_id' => 1]);
+    Reservation::factory()->create($booking + ['reserve_time' => '20:00:00', 'status_id' => setting('canceled_reservation_status')]);
+
+    expect($manager->isTimeslotsFullyBookedOn($slots, $day, 2))->toBe([])
+        ->and($manager->isTimeslotsFullyBookedOn($slots, $day, 3))->toBe([1 => $dateTime->toDateTimeString()])
+        ->and($manager->isTimeslotsFullyBookedOn($slots, $day, 5))->toHaveCount(3);
+
+    [$manager, $location] = makeTableSelectionManager(['limit_guests' => 0, 'limit_guests_count' => 1, 'auto_allocate_table' => 0]);
+    Reservation::factory()->create(['location_id' => $location->getKey()] + $booking + ['reserve_time' => '19:00:00', 'status_id' => 1]);
+
+    expect($manager->isTimeslotsFullyBookedOn($slots, $day, 3))->toBe([])
+        ->and(Reservation::sumGuestsAtTimeslots($location->getKey(), []))->toBe([])
+        ->and(Reservation::sumGuestsAtTimeslots($location->getKey(), [$dateTime->toDateTimeString()]))
+        ->toBe([$dateTime->toDateTimeString() => 2]);
+});
+
 it('does not limit guests when the guest limit is zero', function(): void {
     [$manager] = makeTableSelectionManager(['limit_guests' => 1, 'limit_guests_count' => 0]);
 

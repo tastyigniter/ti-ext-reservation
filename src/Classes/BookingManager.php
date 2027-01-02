@@ -239,12 +239,32 @@ class BookingManager
     {
         $dateTimesToCheck = $timeslots->map(fn($slot) => $date->copy()->setTimeFromTimeString($slot->format('H:i'))->toDateTimeString())->all();
 
-        return Reservation::listFullyBookedTimeslots(
+        $fullyBooked = Reservation::listFullyBookedTimeslots(
             $dateTimesToCheck,
             $this->location->location_id,
             $noOfGuest,
             $holdToken,
         );
+
+        // Keyed by the timeslot's position, so a timeslot in both lists is returned once
+        $fullyBooked += $this->listGuestLimitedTimeslots($dateTimesToCheck, $noOfGuest ?? 1);
+        ksort($fullyBooked);
+
+        return $fullyBooked;
+    }
+
+    /**
+     * Timeslots with too few guests left under the location's guest limit, as checked when a booking is saved.
+     */
+    protected function listGuestLimitedTimeslots(array $dateTimes, int $guestNum): array
+    {
+        if (!$this->location->shouldLimitReservationGuests() || ($limit = $this->location->getReservationGuestLimit()) <= 0) {
+            return [];
+        }
+
+        $booked = Reservation::sumGuestsAtTimeslots($this->location->getKey(), $dateTimes);
+
+        return array_filter($dateTimes, fn(string $dateTime): bool => ($booked[$dateTime] + $guestNum) > $limit);
     }
 
     #[Deprecated('Deprecated in favour of isTimeslotsFullyBookedOn()')]

@@ -383,6 +383,38 @@ class Reservation extends Model
             ->sum('guest_num');
     }
 
+    /**
+     * Total guests booked at each of the given timeslots, counted as in sumGuestsAtTimeslot() but with one query.
+     *
+     * @param array<int, string> $dateTimes
+     * @return array<string, int>
+     */
+    public static function sumGuestsAtTimeslots(int $locationId, array $dateTimes): array
+    {
+        if ($dateTimes === []) {
+            return [];
+        }
+
+        $reservations = self::query()
+            ->select(['reservation_id', 'reserve_date', 'reserve_time', 'guest_num'])
+            ->where('location_id', $locationId)
+            ->whereNotIn('status_id', [0, (int)setting('canceled_reservation_status')])
+            ->whereBetweenReservationDateTime(
+                Carbon::parse(min($dateTimes))->subMinutes(2)->toDateTimeString(),
+                Carbon::parse(max($dateTimes))->addMinutes(2)->toDateTimeString(),
+            )
+            ->get();
+
+        return collect($dateTimes)
+            ->mapWithKeys(fn(string $dateTime): array => [$dateTime => (int)$reservations
+                ->filter(fn(self $reservation): bool => $reservation->reservation_datetime->between(
+                    Carbon::parse($dateTime)->subMinutes(2),
+                    Carbon::parse($dateTime)->addMinutes(2),
+                ))
+                ->sum('guest_num')])
+            ->all();
+    }
+
     public static function listFullyBookedTimeslots(
         array $dateTimes,
         int $locationId,
