@@ -12,7 +12,8 @@ use Igniter\Reservation\Models\Reservation;
 
 class MaxGuestSizePerTimeslotReached
 {
-    protected static $reservationsCache = [];
+    /** Request attribute holding this request's guest counts, keyed by location and timeslot. */
+    protected const string GUESTS_ATTRIBUTE = 'igniter.reservation.timeslot_limit.guests';
 
     public function handle(DateTimeInterface $timeslot, int|string $guestNum): ?bool
     {
@@ -36,26 +37,35 @@ class MaxGuestSizePerTimeslotReached
 
     protected function getGuestNum(DateTimeInterface $timeslot)
     {
-        $dateTime = Carbon::parse($timeslot)->toDateTimeString();
-
-        if (array_has(self::$reservationsCache, $dateTime)) {
-            return self::$reservationsCache[$dateTime];
+        $locationId = LocationFacade::getId();
+        $key = $locationId.'|'.Carbon::parse($timeslot)->toDateTimeString();
+        $cache = request()->attributes->get(self::GUESTS_ATTRIBUTE, []);
+        if (array_key_exists($key, $cache)) {
+            return $cache[$key];
         }
 
         $startTime = Carbon::parse($timeslot)->subMinutes(2);
         $endTime = Carbon::parse($timeslot)->addMinutes(2);
 
         $guestNum = Reservation::query()
-            ->where('location_id', LocationFacade::getId())
+            ->where('location_id', $locationId)
             ->where('status_id', '!=', setting('canceled_reservation_status'))
             ->whereBetweenReservationDateTime($startTime->toDateTimeString(), $endTime->toDateTimeString())
             ->sum('guest_num');
 
-        return self::$reservationsCache[$dateTime] = (int)$guestNum;
+        $cache[$key] = (int)$guestNum;
+        request()->attributes->set(self::GUESTS_ATTRIBUTE, $cache);
+
+        return $cache[$key];
     }
 
+    /**
+     * Forget the guest counts looked up during this request. They are kept on the request: the
+     * listener lives as long as the process, which in long-running workers such as Octane serves
+     * many requests, while reservations are made between them.
+     */
     public function clearInternalCache(): void
     {
-        self::$reservationsCache = [];
+        request()->attributes->remove(self::GUESTS_ATTRIBUTE);
     }
 }

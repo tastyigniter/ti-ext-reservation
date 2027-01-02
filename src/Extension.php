@@ -7,6 +7,7 @@ namespace Igniter\Reservation;
 use Igniter\Admin\DashboardWidgets\Charts;
 use Igniter\Admin\DashboardWidgets\Statistics;
 use Igniter\Admin\Models\StatusHistory;
+use Igniter\Admin\Widgets\Form;
 use Igniter\Automation\AutomationRules\Actions\SendMailTemplate;
 use Igniter\Automation\AutomationRules\Events\ReservationSchedule;
 use Igniter\Local\Models\Location as LocationModel;
@@ -18,6 +19,7 @@ use Igniter\Reservation\AutomationRules\Events\ReservationAssigned;
 use Igniter\Reservation\BulkActionWidgets\AssignTable;
 use Igniter\Reservation\Classes\BookingManager;
 use Igniter\Reservation\FormWidgets\FloorPlanner;
+use Igniter\Reservation\Http\Controllers\DiningAreas;
 use Igniter\Reservation\Http\Requests\BookingSettingsRequest;
 use Igniter\Reservation\Http\Requests\ReservationSettingsRequest;
 use Igniter\Reservation\Listeners\AddsCustomerReservationsTabFields;
@@ -70,7 +72,8 @@ class Extension extends BaseExtension
     {
         parent::register();
 
-        $this->app->singleton(BookingManager::class);
+        // Scoped: it captures the customer of the request it is made in (see TI-07).
+        $this->app->scoped(BookingManager::class);
 
         $this->registerSystemSettings();
     }
@@ -101,6 +104,22 @@ class Extension extends BaseExtension
         $this->extendDashboardChartsDatasets();
 
         Statistics::registerCards(fn(): array => (new RegistersDashboardCards)());
+
+        $this->bindDiningAreaFormFields();
+    }
+
+    /**
+     * Hand each form made by the dining areas controller to it, to pre-fill the fields of records
+     * made on its edit page. Registered once, at boot: the controller binds to each form it is given.
+     */
+    protected function bindDiningAreaFormFields(): void
+    {
+        Form::extend(function(Form $form): void {
+            $controller = $form->getController();
+            if ($controller instanceof DiningAreas) {
+                $controller->bindDiningAreaFormFields($form);
+            }
+        });
     }
 
     #[Override]
